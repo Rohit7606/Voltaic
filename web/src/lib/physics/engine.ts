@@ -1,150 +1,100 @@
-import { type InferSelectModel } from 'drizzle-orm';
-import { vehicleModels } from '@/db/schema';
-
-type Vehicle = InferSelectModel<typeof vehicleModels>;
+export interface VehicleSpec {
+  massKg: number;
+  dragCoefficient: number;
+  frontalAreaM2: number;
+  rollingResistance: number;
+  motorEfficiency: number;
+  regenEfficiency: number;
+  thermalCoefficientHeat: number;
+  thermalCoefficientCold: number;
+  usableCapacityKwh: number;
+  batteryCapacityKwh: number;
+}
 
 export interface SegmentParams {
-    distance: number; // meters
-    grade: number;    // decimal (e.g., 0.05 for 5%)
-    speed: number;    // km/h
-    temperature: number; // Celsius
+  distance: number; // horizontal metres
+  grade: number; // rise / horizontal run
+  speed: number; // km/h along the road
+  temperature: number; // degrees Celsius
+}
+
+function check(x: number, min: number, max: number, label: string) {
+  if (!Number.isFinite(x) || x < min || x > max) throw new RangeError('Invalid ' + label);
 }
 
 export class PhysicsEngine {
-    private vehicle: Vehicle;
-    private readonly G = 9.81;
-    private readonly RHO_AIR = 1.225; // kg/m^3 at sea level
+  private readonly vehicle: VehicleSpec;
 
-    constructor(vehicle: Vehicle) {
-        this.vehicle = vehicle;
-    }
+  constructor(v: VehicleSpec) {
+    check(v.massKg, 1, 100000, 'mass');
+    check(v.dragCoefficient, 0.01, 2, 'drag');
+    check(v.frontalAreaM2, 0.1, 30, 'area');
+    check(v.rollingResistance, 0, 1, 'rolling coefficient');
+    check(v.motorEfficiency, 0.01, 1, 'drivetrain efficiency');
+    check(v.regenEfficiency, 0, 1, 'recovery efficiency');
+    check(v.thermalCoefficientHeat, 0, 1, 'heat coefficient');
+    check(v.thermalCoefficientCold, 0, 1, 'cold coefficient');
+    check(v.batteryCapacityKwh, 0.1, 5000, 'battery');
+    check(v.usableCapacityKwh, 0.1, v.batteryCapacityKwh, 'usable capacity');
+    this.vehicle = { ...v };
+  }
 
-    /**
-     * Calculates Aerodynamic Drag Force (F_aero)
-     * F_aero = 0.5 * Cd * A * rho * v^2
-     * @param speedKmph Speed in km/h
-     * @returns Force in Newtons
-     */
-    public calculateAeroForce(speedKmph: number): number {
-        const v = speedKmph / 3.6; // Convert to m/s
-        return 0.5 * this.vehicle.dragCoefficient * this.vehicle.frontalAreaM2 * this.RHO_AIR * (v * v);
-    }
+  calculateAeroForce(speed: number) {
+    check(speed, 0, 500, 'speed');
+    return 0.5 * 1.225 * this.vehicle.dragCoefficient * this.vehicle.frontalAreaM2 * (speed / 3.6) ** 2;
+  }
 
-    /**
-     * Calculates Rolling Resistance Force (F_roll)
-     * F_roll = Crr * m * g
-     * @returns Force in Newtons
-     */
-    public calculateRollingResistance(): number {
-        return this.vehicle.rollingResistance * this.vehicle.massKg * this.G;
-    }
+  calculateRollingResistance(grade = 0) {
+    check(grade, -1, 1, 'grade');
+    return (this.vehicle.rollingResistance * this.vehicle.massKg * 9.81) / Math.hypot(1, grade);
+  }
 
-    /**
-     * Calculates Gradient Resistance Force (F_grade)
-     * F_grade = m * g * sin(theta)
-     * For small angles, sin(theta) ≈ tan(theta) = grade
-     * We stick to sin(arctan(grade)) for accuracy
-     * @param grade Gradient as a decimal (rise/run)
-     * @returns Force in Newtons
-     */
-    public calculateGradeForce(grade: number): number {
-        const theta = Math.atan(grade);
-        return this.vehicle.massKg * this.G * Math.sin(theta);
-    }
+  calculateGradeForce(grade: number) {
+    check(grade, -1, 1, 'grade');
+    return (this.vehicle.massKg * 9.81 * grade) / Math.hypot(1, grade);
+  }
 
-    /**
-     * Calculates Thermal Penalty Multiplier
-     * @param temperature Celsius
-     * @returns Multiplier (e.g., 0.10 for 10% penalty)
-     */
-    public calculateThermalPenalty(temperature: number): number {
-        if (temperature > 25) {
-            return (temperature - 25) * this.vehicle.thermalCoefficientHeat;
-        } else if (temperature < 15) {
-            return (15 - temperature) * this.vehicle.thermalCoefficientCold;
-        }
-        return 0;
-    }
+  calculateThermalPenalty(t: number) {
+    check(t, -90, 70, 'temperature');
+    return (
+      Math.max(t - 25, 0) * this.vehicle.thermalCoefficientHeat +
+      Math.max(15 - t, 0) * this.vehicle.thermalCoefficientCold
+    );
+  }
 
-    /**
-     * Calculates Energy Consumption for a Segment
-     * @param params Segment parameters
-     * @returns Energy in kWh
-     */
-    public calculateSegmentEnergy(params: SegmentParams): number {
-        const { distance, grade, speed, temperature } = params;
+  segment({ distance, grade, speed, temperature }: SegmentParams) {
+    check(distance, 0, 40_000_000, 'distance');
+    check(speed, 0.01, 500, 'speed');
+    const drag = this.calculateAeroForce(speed);
+    const rolling = this.calculateRollingResistance(grade);
+    const gravity = this.calculateGradeForce(grade);
+    const traction = drag + rolling + gravity;
+    const roadM = distance * Math.hypot(1, grade);
+    const work = (traction * roadM) / 3_600_000;
+    const drive = Math.max(0, work) / this.vehicle.motorEfficiency;
+    const recovered = Math.max(0, -work) * this.vehicle.regenEfficiency;
+    // Interpret existing fractional coefficients relative to flat-road input
+    // at the same speed. The auxiliary load stays positive during braking.
+    const flatKw =
+      ((drag + this.calculateRollingResistance()) * (speed / 3.6)) / (1000 * this.vehicle.motorEfficiency);
+    const auxiliaryKw = flatKw * this.calculateThermalPenalty(temperature);
+    const auxiliary = (auxiliaryKw * roadM) / (1000 * speed);
+    return {
+      drag,
+      rolling,
+      gravity,
+      traction,
+      roadM,
+      work,
+      drive,
+      recovered,
+      auxiliaryKw,
+      auxiliary,
+      net: drive + auxiliary - recovered,
+    };
+  }
 
-        const fAero = this.calculateAeroForce(speed);
-        const fRoll = this.calculateRollingResistance();
-        const fGrade = this.calculateGradeForce(grade);
-
-        // Total Force
-        let fTotal = fAero + fRoll + fGrade;
-
-        // Handle Regenerative Braking
-        // If fTotal < 0, we are coasting/braking.
-        // However, regen is not 100% efficient.
-        // If fTotal is negative, we multiply by regenEfficiency to get actual energy recovered.
-        // If fTotal is positive, we divide by motorEfficiency to get actual energy used.
-
-        let energyJoules = 0;
-
-        if (fTotal > 0) {
-            // Consuming energy
-            energyJoules = (fTotal * distance) / this.vehicle.motorEfficiency;
-        } else {
-            // Recovering energy
-            energyJoules = (fTotal * distance) * this.vehicle.regenEfficiency;
-        }
-
-        // Apply Thermal Penalty to Base Consumption (only when consuming?)
-        // Usually thermal load (AC/Heater) is a constant auxiliary load, 
-        // but the spec formula says: totalEnergy = baseEnergy * (1 + penalty)
-        // We will apply it to the final energy if it's consumption.
-        // If recovering, thermal load still consumes energy, so it reduces recovery or adds consumption.
-        // For simplicity based on spec:
-
-        // Aux load approach: 
-        // Spec: "At 32°C, AC will use ~1.2 kW continuously."
-        // 3.1 formula: totalEnergy = baseEnergy * (1 + penalty)
-        // This is a simplified multiplier model. We use that.
-
-        // Logic: If consuming, increase consumption. If recovering, reduce recovery (or switch to consumption).
-        // Let's apply standard logic:
-        // Energy_net = Energy_motion + Energy_thermal
-        // But utilizing the spec's multiplier on the motion energy for MVP simplicity as requested.
-
-        const penalty = this.calculateThermalPenalty(temperature);
-
-        // If energyJoules is positive (consumption), we increase it.
-        // If negative (regen), we assume thermal load consumes energy, so we add positive energy (less regen).
-        // Actually, the formula `baseEnergy * (1 + penalty)` implies scaling. 
-        // Let's implement strictly as:
-
-        const finalEnergyJoules = energyJoules * (1 + penalty); // If negative, this makes it MORE negative? No.
-
-        // Correct logic for penalty: It's always a COST.
-        // If we simply scale, a negative energy becomes more negative (more regen), which is wrong. Thermal penalty should COST energy.
-        // But the spec says: `totalEnergy = baseEnergy * (1 + penalty)`.
-        // If baseEnergy is negative, `(1 + penalty)` makes it more negative. This snippet might assume baseEnergy is always consumption or handled absolutely.
-        // Let's assume for MVP:
-        // If energy > 0: energy * (1 + penalty)
-        // If energy < 0: energy - (abs(energy) * penalty) OR just add a fixed aux load power * time.
-        // Given the formula structure, I will apply it only to the propulsion consumption component.
-
-        // Revised implementation based on common sense + spec intent:
-        // Calculate time taken
-        const timeSeconds = distance / (speed / 3.6);
-        // Calculate aux power based on temperature?
-        // Spec describes penalty as multiplier.
-
-        // Let's stick to the multiplier on POSITIVE energy only.
-        if (energyJoules > 0) {
-            return (finalEnergyJoules / 3600 / 1000); // Joules to kWh
-        } else {
-            // For regen, we don't apply the multiplier, but maybe we should subtract aux load?
-            // Leaving regen as is for now to match the "1 + penalty" formula context which usually applies to discharge.
-            return (energyJoules / 3600 / 1000);
-        }
-    }
+  calculateSegmentEnergy(params: SegmentParams) {
+    return this.segment(params).net;
+  }
 }

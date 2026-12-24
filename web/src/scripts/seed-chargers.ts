@@ -19,10 +19,10 @@ interface RawCharger {
     availability?: number;
 }
 
-const CONNECTOR_TYPES = ['CCS2', 'Type 2', 'Chademo', 'Bharat DC001'];
+
 
 // Helper to simulate realistic technical specs based on keywords
-function enrichChargerData(name: string, type: string) {
+function enrichChargerData(name: string) {
     const nameLower = name.toLowerCase();
 
     // Default values (Slow/AC)
@@ -73,7 +73,7 @@ async function seedChargers() {
         const cleanData = rawData
             .filter(c => c.lattitude && c.longitude && !isNaN(parseFloat(c.lattitude)))
             .map(c => {
-                const { maxPowerKw, connectors, operator, price } = enrichChargerData(c.name, c.type);
+                const { maxPowerKw, connectors, operator, price } = enrichChargerData(c.name);
 
                 return {
                     id: uuidv4(),

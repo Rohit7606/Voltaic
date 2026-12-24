@@ -1,6 +1,6 @@
 import { db } from "../db/client";
-import { chargingStations, vehicleModels } from "../db/schema";
-import { sql, like } from "drizzle-orm";
+import { vehicleModels } from "../db/schema";
+import { like } from "drizzle-orm";
 
 async function check() {
     console.log("🔍 Finding Ioniq 5...");

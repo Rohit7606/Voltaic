@@ -2,7 +2,6 @@
 import { calculateRoute } from "../actions/route/calculateRoute";
 import { db } from "../db/client";
 import { vehicleModels } from "../db/schema";
-import { eq } from "drizzle-orm";
 import dotenv from "dotenv";
 
 dotenv.config({ path: ".env.local" });
@@ -42,10 +41,10 @@ async function debugCharge() {
 
     // Scan segment data to find if charging happened
     // We look for negative energy consumption (Charging events)
-    const chargeEvents = data.segmentData.filter((s: any) => s.energy < 0);
+    const chargeEvents = data.segmentData.filter((s) => s.charge !== undefined);
     console.log(`⚡ Charge Events Detected: ${chargeEvents.length}`);
-    chargeEvents.forEach((c: any, i: number) => {
-        console.log(`   Charge ${i + 1}: Added ${(-c.energy).toFixed(2)} kWh`);
+    chargeEvents.forEach((c, i: number) => {
+        console.log(`   Charge ${i + 1}: Added ${c.charge!.toFixed(2)} kWh`);
     });
 
     if (chargeEvents.length === 0) {

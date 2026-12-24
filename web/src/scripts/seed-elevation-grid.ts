@@ -1,7 +1,6 @@
 import { db } from "../db/client";
 import { elevationCacheTable } from "../db/schema";
 import { openElevationClient } from "../lib/external-apis/elevation";
-import { sql } from "drizzle-orm";
 
 // South India Bounding Box
 // Lat: 8.0 (Cape Comorin) to 16.0 (Northern Karnataka/Andhra border)

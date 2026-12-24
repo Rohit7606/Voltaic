@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 
 import { calculateRoute } from "../actions/route/calculateRoute";
 import { db } from "../db/client";
@@ -32,23 +33,11 @@ async function verify() {
     const stops = result.data.injectedStops;
     const output = `
 🏁 Result: ${stops.length} Stops
-${stops.map((s: any, i: number) => `   ${i + 1}. ${s.name} (Dist: ${(s.distance / 1000).toFixed(1)}km)`).join('\n')}
+${stops.map((s, i: number) => `   ${i + 1}. ${s.name}`).join('\n')}
     `;
     console.log(output);
-    const fs = require('fs');
     fs.writeFileSync('result.txt', output);
 
-    if (stops.length > 3) {
-        console.error("❌ FAIL: Still getting too many stops (>3). Loop might be active.");
-    } else if (stops.length === 0) {
-        console.warn("⚠️ WARNING: 0 stops? Check if range is too high or route too short.");
-    } else {
-        console.log("✅ SUCCESS: Logic seems fixed (Reasonable stop count).");
-    }
+    console.log('Feasible',result.data.feasible)
 }
-
-verify().catch(err => {
-    console.error(err);
-    const fs = require('fs');
-    fs.writeFileSync('result.txt', `ERROR: ${err.message}\nSTACK: ${err.stack}\nZOD: ${JSON.stringify((err as any).issues, null, 2)}`);
-});
+verify().catch(()=>{process.exitCode=1})

@@ -1,6 +1,5 @@
 import { db } from "../src/db/client";
 import { vehicleModels, chargingStations } from "../src/db/schema";
-import { sql } from "drizzle-orm";
 
 async function main() {
     console.log("Seeding database...");

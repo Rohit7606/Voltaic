@@ -2,11 +2,11 @@
 import "dotenv/config";
 import { db } from "@/db/client";
 import { vehicleModels } from "@/db/schema";
-import { mapboxClient } from "@/lib/external-apis/mapbox";
+import { drivingRoute } from "@/lib/external-apis/mapbox";
 import { openElevationClient } from "@/lib/external-apis/elevation";
 import { PhysicsEngine } from "@/lib/physics/engine";
 import { segmentPolyline } from "@/lib/utils/geometry";
-import { eq } from "drizzle-orm";
+
 
 async function runNerdVerification() {
     console.log("🤓 THE NERD: Initiating Physics Stress Test (Chennai -> Ooty)");
@@ -34,19 +34,9 @@ async function runNerdVerification() {
     const end = [76.6950, 11.4102];
 
     console.log("🗺️  Fetching Route from Mapbox...");
-    const routeResponse = await mapboxClient.getDirections({
-        coordinates: [start as [number, number], end as [number, number]],
-        profile: "driving",
-        geometries: "geojson",
-    });
-
-    if (!routeResponse.routes || routeResponse.routes.length === 0) {
-        console.error("❌ Mapbox route failed.");
-        process.exit(1);
-    }
-
-    const route = routeResponse.routes[0];
-    const geometry = route.geometry as any;
+    const pathData = await drivingRoute([start as [number,number],end as [number,number]])
+const route={distance:pathData.legs[0].distance,duration:pathData.seconds}
+const geometry={coordinates:pathData.legs[0].coords};
     console.log(`✅ Route Found: ${(route.distance / 1000).toFixed(1)} km, ${(route.duration / 60).toFixed(0)} mins`);
 
     // 3. Segmentize
@@ -60,7 +50,8 @@ async function runNerdVerification() {
 
     // Batching logic (OpenElevation restricts payload size sometimes)
     // We'll trust the client or chunks it if needed.
-    let elevations: number[] = [];
+    points.push({lat:end[1],lng:end[0]});
+    const elevations: number[] = [];
     try {
         // Chunking manually just in case
         const chunkSize = 100;
@@ -84,12 +75,12 @@ async function runNerdVerification() {
     let minGrade = Infinity;
     let totalElevationGain = 0;
 
-    const telemetry: any[] = [];
+    const telemetry: Record<string,number|string>[] = [];
 
     for (let i = 0; i < segments.length; i++) {
         const seg = segments[i];
         const el1 = elevations[i] || 0;
-        const el2 = elevations[Math.min(i + 1, elevations.length - 1)] || el1;
+        const el2 = elevations[Math.min(i + 1, elevations.length - 1)] ?? el1;
         const elevationChange = el2 - el1;
 
         if (elevationChange > 0) totalElevationGain += elevationChange;

@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { FleetVehicle } from "@/lib/simulation";
-import { Battery, BatteryCharging, Car, Hammer } from "lucide-react";
+import { BatteryCharging, Car, Hammer } from "lucide-react";
 
 interface FleetTableProps {
     fleet: FleetVehicle[];
@@ -32,9 +32,9 @@ export function FleetTable({ fleet }: FleetTableProps) {
     return (
         <Card className="col-span-1 bg-black/40 backdrop-blur-xl border-white/5 h-full">
             <CardHeader className="flex flex-row items-center justify-between">
-                <CardTitle className="text-sm font-medium text-neutral-300">Active Real-Time Fleet</CardTitle>
+                <CardTitle className="text-sm font-medium text-neutral-300">Vehicle status</CardTitle>
                 <Badge variant="outline" className="bg-primary/10 text-primary border-primary/20 animate-pulse">
-                    Live
+                    Simulation
                 </Badge>
             </CardHeader>
             <CardContent className="p-0 overflow-hidden">

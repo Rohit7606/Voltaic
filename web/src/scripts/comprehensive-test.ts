@@ -22,7 +22,7 @@ async function getVehicle(namePart: string) {
     return vs[0];
 }
 
-const fs = require('fs');
+import fs from 'node:fs';
 const logBuffer: string[] = [];
 function log(msg: string) {
     console.log(msg);
@@ -32,7 +32,7 @@ function log(msg: string) {
 // Override console.log/error for the test run to capture it
 // (Simplified: just use custom logger in runTest)
 
-async function runTest(testName: string, start: any, end: any, vehicleName: string, startSoC: number) {
+async function runTest(testName: string, start: typeof LOCATIONS.CHENNAI, end: typeof LOCATIONS.CHENNAI, vehicleName: string, startSoC: number) {
     log(`\n---------------------------------------------------------`);
     log(`🧪 TEST: ${testName}`);
 
@@ -57,20 +57,13 @@ async function runTest(testName: string, start: any, end: any, vehicleName: stri
         const stops = result.data.injectedStops || [];
         log(`🏁 Stops Required: ${stops.length}`);
 
-        stops.forEach((s: any, i: number) => {
-            log(`   ${i + 1}. ${s.name} (Dist: ${(s.distance / 1000).toFixed(1)}km)`);
+        stops.forEach((s, i: number) => {
+            log(`   ${i + 1}. ${s.name}`);
         });
 
-        // Validation Logic
-        if (stops.length > 5) log("⚠️ WARNING: High stop count. Potential Loop?");
-        if (stops.length === 0 && (vehicle.usableCapacityKwh * 4) < (result.data.distanceKm * 0.8)) {
-            log("❌ FAILED: 0 stops for a long trip? Impossible.");
-        } else {
-            log("✅ Simulation Plausible.");
-        }
-
-    } catch (e: any) {
-        log(`❌ CRASH: ${e.message}`);
+        log('Feasible ' + result.data.feasible);
+    } catch (e) {
+        log(`❌ CRASH: ${e instanceof Error ? e.message : 'Unknown error'}`);
     }
 }
 

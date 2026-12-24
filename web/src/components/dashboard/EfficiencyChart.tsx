@@ -14,7 +14,7 @@ export function EfficiencyChart({ data }: EfficiencyChartProps) {
                 <CardTitle className="text-sm font-medium text-neutral-300">Fleet Efficiency (24h)</CardTitle>
             </CardHeader>
             <CardContent className="h-[300px]">
-                <ResponsiveContainer width="100%" height="100%">
+                <ResponsiveContainer initialDimension={{width:400,height:300}} width="100%" height="100%">
                     <AreaChart data={data}>
                         <defs>
                             <linearGradient id="colorConsumption" x1="0" y1="0" x2="0" y2="1">
@@ -40,7 +40,7 @@ export function EfficiencyChart({ data }: EfficiencyChartProps) {
                         <Tooltip
                             contentStyle={{ backgroundColor: "#000", border: "1px solid #333", borderRadius: "8px" }}
                             itemStyle={{ color: "#D2FF00" }}
-                            formatter={(value: number) => [`${value} kWh/100km`, "Average"]}
+                            formatter={(value) => [`${value} kWh/100km`, "Average"]}
                         />
                         <Area
                             type="monotone"
