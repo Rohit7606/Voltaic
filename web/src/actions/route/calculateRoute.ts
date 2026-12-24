@@ -5,7 +5,7 @@ import { db } from '@/db/client';
 import { chargingStations as stations } from '@/db/schema';
 import { vehicles, demo } from '@/lib/catalog';
 import { plan, type Station, position } from '@/lib/journey';
-import { sampleServices, sampleStations } from '@/lib/sample';
+import { regionalServices, regionalStations, roads } from '@/lib/regional';
 import { drivingRoute } from '@/lib/external-apis/mapbox';
 import { openElevationClient } from '@/lib/external-apis/elevation';
 import { openWeatherClient } from '@/lib/external-apis/weather';
@@ -25,7 +25,7 @@ export type RequestPlan = z.input<typeof schema>;
 async function resolveStops(points: Point[]): Promise<Station[]> {
   if (!points.length) return [];
   const rows = demo
-    ? sampleStations
+    ? regionalStations
     : await db
         .select()
         .from(stations)
@@ -54,8 +54,7 @@ export async function calculateRoute(input: RequestPlan) {
     if (!model) throw Error('Vehicle missing');
     const stops = await resolveStops(waypoints);
     if (demo) {
-      if (sample === 'Unserved pass' && stops.length) throw Error('No stations');
-      const data = await plan(model, currentSoC, sampleServices(sample ?? 'Highland pass'), stops);
+      const data = await plan(model, currentSoC, regionalServices(sample ?? roads[1]), stops);
       return { success: true as const, data };
     }
     if (!start || !end || getDistance(start, end) < 1 || sample) throw Error('Invalid endpoints');

@@ -1,0 +1,58 @@
+[
+  {
+    "id": "40000000-0000-4000-8000-000000000001",
+    "name": "Tindivanam | Hotel Saravana Bhavan",
+    "latitude": 12.2453125,
+    "longitude": 79.6681875,
+    "maxPowerKw": 50,
+    "isOperational": null,
+    "operator": "Zeon",
+    "connectorTypes": [
+      "CCS2"
+    ],
+    "pricePerKwh": null,
+    "listing": "https://zeoncharging.com/ev-charging-tindivanam-hotel-saravana-bhavan-6mw9-47-tindivanam-tamil-nadu-india-604001"
+  },
+  {
+    "id": "40000000-0000-4000-8000-000000000002",
+    "name": "Mundiyampakkam | Adyar Anandha Bhavan",
+    "latitude": 12.0084125,
+    "longitude": 79.5269531,
+    "maxPowerKw": 80,
+    "isOperational": null,
+    "operator": "Zeon",
+    "connectorTypes": [
+      "CCS2"
+    ],
+    "pricePerKwh": null,
+    "listing": "https://zeoncharging.com/ev-charging-mundiyampakkam-adyar-anandha-bhavan-2g5g-7qw-mundiyampakkam-tamil-nadu-india-605601"
+  },
+  {
+    "id": "40000000-0000-4000-8000-000000000003",
+    "name": "Vaniyambadi | KFC",
+    "latitude": 12.7197375,
+    "longitude": 78.6627969,
+    "maxPowerKw": 120,
+    "isOperational": null,
+    "operator": "Zeon",
+    "connectorTypes": [
+      "CCS2"
+    ],
+    "pricePerKwh": null,
+    "listing": "https://zeoncharging.com/ev-charging-chengilikuppam-vaniyambadi-kfc-pm97-v4v-chengilikuppam-tamil-nadu-india-635751"
+  },
+  {
+    "id": "40000000-0000-4000-8000-000000000004",
+    "name": "Vellore | Grand Continent Premiere Hotel",
+    "latitude": 12.931958,
+    "longitude": 79.138386,
+    "maxPowerKw": 24,
+    "isOperational": null,
+    "operator": "Zeon",
+    "connectorTypes": [
+      "CCS2"
+    ],
+    "pricePerKwh": null,
+    "listing": "https://zeoncharging.com/ev-charging-vellore-grand-continent-premiere-hotel-green-circle-632004"
+  }
+]

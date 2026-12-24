@@ -13,7 +13,7 @@ import {
 } from 'recharts';
 export function ElevationChart({ data }: { data: Sample[] }) {
   return (
-    <div className="p-4 sm:px-6 bg-[#141616] rounded-3xl border border-white/10">
+    <div className="p-4 sm:px-6 bg-[#141414] rounded-3xl border border-white/10">
       <div className="text-sm mb-4 flex gap-x-5 flex-wrap">
         <span className="text-[#d2ff00]">&#9679; Battery (%)</span>
         <span className="text-teal-300">&#9679; Elevation (m)</span>
@@ -33,7 +33,7 @@ export function ElevationChart({ data }: { data: Sample[] }) {
                 <stop offset="1" stopColor="#39ceba" stopOpacity=".02" />
               </linearGradient>
             </defs>
-            <CartesianGrid vertical={false} stroke="#363838" />
+            <CartesianGrid vertical={false} stroke="#383838" />
             <XAxis
               dataKey="dist"
               type="number"

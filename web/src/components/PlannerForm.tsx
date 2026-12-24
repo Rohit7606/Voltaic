@@ -3,22 +3,23 @@ import { useState } from 'react';
 import { ArrowUpRight, BatteryCharging, CarFront, Route, Zap } from 'lucide-react';
 import { useRouteCalculation } from '@/hooks/useRouteCalculation';
 import { position, type Station, type Journey } from '@/lib/journey';
-import { roads } from '@/lib/sample';
+import { roads } from '@/lib/regional';
 import { SampleRoad } from './planner/SampleRoad';
 import { ElevationChart } from './planner/ElevationChart';
 import dynamic from 'next/dynamic';
 const RouteMap = dynamic(() => import('./RouteMap').then((m) => m.RouteMap), { ssr: false });
 type Vehicle = { id: string; name: string; make: string; usableCapacityKwh: number; massKg: number };
-const field = 'w-full mt-2 p-3 bg-[#212323] rounded-xl border border-white/10 text-white';
+const field = 'w-full mt-2 p-3 bg-[#222222] rounded-xl border border-white/10 text-white';
 const fmt = (n: number) => n.toFixed(1);
 function Report({ trip: t }: { trip: Journey }) {
   const env = t.environmentalData;
+  const recovered = t.segmentData.reduce((a, v) => a + Math.max(0, -v.energy), 0);
   return (
     <div aria-live="polite" className="grid gap-3">
-      <div className="grid grid-cols-2 sm:grid-cols-4 bg-[#141616] rounded-3xl border border-white/10 py-4 gap-y-4">
+      <div className="grid grid-cols-2 sm:grid-cols-4 bg-[#141414] rounded-3xl border border-white/10 py-4 gap-y-4">
         {[
           ['Route', fmt(t.distanceKm) + ' km'],
-          ['Net drive', fmt(t.energyConsumedKwh) + ' kWh'],
+          ['Net draw', fmt(t.energyConsumedKwh) + ' kWh'],
           ['Lowest charge', fmt(t.minimum) + '%'],
           ['Arrival', t.feasible ? fmt(t.finalSoC) + '%' : 'Out of range'],
         ].map(([k, v], i) => (
@@ -50,16 +51,19 @@ function Report({ trip: t }: { trip: Journey }) {
       {t.stationFailure && <p className="text-amber-300">Some stations or detours could not be checked.</p>}
       <ElevationChart data={t.segmentData} />
       <p className="text-sm text-zinc-400">
-        {fmt(env.elevationGain)} m ascent · {env.temperature.toFixed(1)} °C · 80 km/h model ·{' '}
-        {Math.round(t.durationMin)} min driving only · {fmt(t.detourKm)} km change from requested route
+        {fmt(env.elevationGain)} m ascent · {recovered.toFixed(2)} kWh net recovery ·{' '}
+        {env.temperature.toFixed(1)} °C · 80 km/h model · {Math.round(t.durationMin)} min drive estimate ·{' '}
+        {fmt(t.detourKm)} km route change
       </p>
     </div>
   );
 }
 export function PlannerForm({ vehicles, demo }: { vehicles: Vehicle[]; demo: boolean }) {
-  const [id, setId] = useState(vehicles[0]?.id),
+  const [id, setId] = useState(
+      demo ? (vehicles.find((v) => v.name === 'Hyundai Ioniq 5')?.id ?? vehicles[0]?.id) : vehicles[0]?.id,
+    ),
     [soc, setSoc] = useState(80),
-    [road, setRoad] = useState<string>(roads[0]);
+    [road, setRoad] = useState<string>(roads[1]);
   const [from, setFrom] = useState(''),
     [to, setTo] = useState(''),
     [stops, setStops] = useState<Station[]>([]);
@@ -94,7 +98,7 @@ export function PlannerForm({ vehicles, demo }: { vehicles: Vehicle[]; demo: boo
             run(stops);
           }}
           onChange={() => query.reset()}
-          className="bg-[#141616] rounded-3xl border border-white/10 p-5 sm:p-6"
+          className="bg-[#141414] rounded-3xl border border-white/10 p-5 sm:p-6"
         >
           <h1 className="text-2xl font-semibold tracking-tight">Plan a journey</h1>
           <fieldset disabled={query.isPending} className="grid gap-5 mt-5 text-sm text-zinc-300 min-w-0">
@@ -112,7 +116,7 @@ export function PlannerForm({ vehicles, demo }: { vehicles: Vehicle[]; demo: boo
                 </select>
               </label>
               <p className="text-zinc-400 mt-2">
-                {vehicle.usableCapacityKwh} kWh usable · {vehicle.massKg} kg
+                {vehicle.usableCapacityKwh} kWh usable · {vehicle.massKg} kg{demo ? ' · modelled' : ''}
               </p>
             </div>
             <label>
@@ -131,7 +135,7 @@ export function PlannerForm({ vehicles, demo }: { vehicles: Vehicle[]; demo: boo
             {demo ? (
               <label>
                 <Route className="inline mr-2" size={17} />
-                Sample road
+                Regional journey
                 <select
                   className={field}
                   value={road}
@@ -197,15 +201,16 @@ export function PlannerForm({ vehicles, demo }: { vehicles: Vehicle[]; demo: boo
             </p>
           )}
         </form>
-        <section className="mt-4 rounded-3xl border border-white/10 p-5 sm:p-6 bg-[#141616]">
+        <section className="mt-4 rounded-3xl border border-white/10 p-5 sm:p-6 bg-[#141414]">
           <h2 className="font-medium text-lg">
             <Zap className="text-[#d2ff00] inline mr-2" size={18} />
             Charging plan
           </h2>
           {trip?.visits.map(({ station: s, km, soc, added }) => (
             <div className="mt-4 border-l-2 border-[#d2ff00] pl-3" key={s.id}>
-              <p>
-                {s.name} · {fmt(km)} km
+              <p>{s.name}</p>
+              <p className="text-sm text-[#d2ff00]">
+                {fmt(km)} km · {s.maxPowerKw} kW listed
               </p>
               <p className="text-sm text-zinc-400">
                 {fmt(soc)}% → 100% · +{fmt(added)} kWh
@@ -219,16 +224,29 @@ export function PlannerForm({ vehicles, demo }: { vehicles: Vehicle[]; demo: boo
           )}
           <p className="mt-3 text-sm text-zinc-400">
             {trip && trip.minimum < 25 ? <span className="text-amber-300">Below 25% reserve. </span> : null}
-            The planner looks for stops below 25% and assumes a full recharge. Verify access and
-            compatibility before driving.
+            If charge falls below 25%, the planner looks for a stop and assumes a full recharge.
+            {demo
+              ? ' Zeon sites are saved examples. Check availability.'
+              : ' Check access and compatibility before driving.'}
           </p>
           {trip && (
             <details className="mt-4 text-sm">
-              <summary className="cursor-pointer">Nearby stations ({trip.chargers.length})</summary>
+              <summary className="cursor-pointer">Station options ({trip.chargers.length})</summary>
+              {!trip.chargers.length && (
+                <p className="mt-2 text-zinc-400">
+                  {demo ? 'No stations in this sample.' : 'No stations returned.'}
+                </p>
+              )}
               {trip.chargers.map((s) => (
                 <button
                   key={s.id}
-                  disabled={stops.length >= 5 || stops.some((a) => a.id === s.id)}
+                  disabled={
+                    stops.length >= 5 ||
+                    stops.some((a) => a.id === s.id) ||
+                    (demo &&
+                      stops.length > 0 &&
+                      trip.chargers.findIndex((c) => c.id === stops.at(-1)?.id) >= trip.chargers.indexOf(s))
+                  }
                   onClick={() => run([...stops, s])}
                   className="block py-2 text-left text-primary disabled:text-zinc-500"
                 >
@@ -240,12 +258,12 @@ export function PlannerForm({ vehicles, demo }: { vehicles: Vehicle[]; demo: boo
         </section>
       </aside>
       <section className="grid gap-4 content-start min-w-0">
-        <div className="overflow-hidden bg-[#171c1c] border border-white/10 rounded-3xl">
+        <div className="overflow-hidden bg-[#101010] border border-white/10 rounded-3xl">
           {demo ? (
             <>
-              <div className="flex flex-wrap gap-2 items-center justify-between px-5 pt-4">
+              <div className="flex flex-wrap gap-2 items-center justify-between px-5 py-3">
                 <h2 className="text-lg font-medium">{road}</h2>
-                <span className="text-xs text-teal-200 tracking-wide">Synthetic route · schematic</span>
+                <span className="text-xs text-[#d2ff00] tracking-wide">Saved route · 32 °C scenario</span>
               </div>
               <SampleRoad road={road} trip={trip} />
             </>
@@ -260,7 +278,7 @@ export function PlannerForm({ vehicles, demo }: { vehicles: Vehicle[]; demo: boo
         ) : (
           <p className="px-2 text-zinc-400">
             {demo
-              ? 'Choose a sample road to explore a 120 km journey.'
+              ? 'Choose a regional drive. Vehicle values are estimates and the sample assumes 32 °C.'
               : 'Enter locations in India. Check the first search match on the map.'}{' '}
             Calculate to see estimated battery and elevation.
           </p>

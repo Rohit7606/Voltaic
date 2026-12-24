@@ -2,6 +2,7 @@ import { it, expect, vi } from 'vitest';
 import { plan, simulate, position, type Path, type Services } from '../lib/journey';
 import { models, sampleServices, sampleStations } from '../lib/sample';
 import { calculateRoute } from '../actions/route/calculateRoute';
+import { models as localVehicles, regionalStations, roads } from '../lib/regional';
 const ev = models[0],
   pass = sampleServices('Highland pass'),
   level = sampleServices('Level road');
@@ -117,9 +118,14 @@ it('reports missing inputs separately and rejects bad legs', async () => {
   ).rejects.toThrow();
 });
 it('resolves the manual station in the server action and rejects duplicates or an invalid SoC', async () => {
-  const input = { vehicleId: ev.id, currentSoC: 80, waypoints: [position(sampleStations[1])] };
+  const input = {
+    sample: roads[0],
+    vehicleId: localVehicles[0].id,
+    currentSoC: 80,
+    waypoints: [position(regionalStations[1])],
+  };
   const t = await calculateRoute(input);
-  expect(t.data?.visits[0].km).toBe(55);
+  expect(t.data?.visits[0].km).toBeCloseTo(157.6039, 4);
   expect(t.data?.injectedStops).toHaveLength(0);
   expect(
     (await calculateRoute({ ...input, waypoints: [...input.waypoints, ...input.waypoints] })).success,

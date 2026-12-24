@@ -1,5 +1,5 @@
 'use client';
-import { sampleStations } from '@/lib/sample';
+import sites from '@/data/stations.json';
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { findChargersNear } from '@/actions/map/find-chargers';
@@ -26,11 +26,7 @@ export default function ChargerSearchInterface({ demo }: { demo: boolean }) {
       return found.data;
     },
   });
-  const rows = demo
-    ? sampleStations
-        .map((s, i) => ({ ...s, distance: [30, 55, 95][i] }))
-        .filter((s) => s.maxPowerKw >= power)
-    : search.data;
+  const rows = demo ? sites.filter((s) => s.maxPowerKw >= power) : search.data;
   return (
     <>
       <form
@@ -63,7 +59,7 @@ export default function ChargerSearchInterface({ demo }: { demo: boolean }) {
             search.reset();
           }}
         >
-          {[0, 50, 60, 90, 120].map((n) => (
+          {[0, 50, 60, 90, 120, 150].map((n) => (
             <option key={n} value={n}>
               {n ? n + ' kW and above' : 'All power levels'}
             </option>
@@ -89,11 +85,17 @@ export default function ChargerSearchInterface({ demo }: { demo: boolean }) {
           className="flex items-center gap-4 bg-zinc-900/70 border border-white/10 rounded-2xl p-5 mb-3"
         >
           <Zap className="text-primary" />
-          <div className="grow">
+          <div className="grow min-w-0 [overflow-wrap:anywhere]">
             <h2 className="text-lg">{s.name}</h2>
             <p className="text-zinc-400 text-sm">
-              {demo ? 'Road marker' : 'Distance'} &middot; {Number(s.distance).toFixed(1)} km &middot;{' '}
-              {s.connectorTypes.join(', ')}
+              {'listing' in s ? (
+                <a className="text-[#d2ff00] underline" href={s.listing}>
+                  Zeon listing
+                </a>
+              ) : (
+                'Distance ' + Number(s.distance).toFixed(1) + ' km'
+              )}{' '}
+              &middot; {s.connectorTypes.join(', ')}
             </p>
           </div>
           <strong>{s.maxPowerKw} kW</strong>

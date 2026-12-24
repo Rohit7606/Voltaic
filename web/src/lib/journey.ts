@@ -16,17 +16,19 @@ export type Station = {
   latitude: number;
   longitude: number;
   maxPowerKw: number;
-  isOperational: boolean;
+  isOperational: boolean | null;
+  listing?: string;
   operator: string;
   connectorTypes: string[];
   pricePerKwh: number | null;
 };
 export const position = (s: Station) => ({ lat: s.latitude, lng: s.longitude });
 export type Leg = { coords: Coord[]; distance: number };
-export type Path = { legs: Leg[]; seconds: number };
+export type Path = { legs: Leg[]; seconds: number; profile?: number[] };
 export interface Services {
+  assumeListedAccess?: boolean;
   directions: (stops: Station[]) => Promise<Path>;
-  elevations: (points: Point[]) => Promise<number[]>;
+  elevations: (points: Point[], path: Path) => Promise<number[]>;
   temperature: (p: Point) => Promise<number>;
   stations: (route: Line) => Promise<Station[]>;
 }
@@ -70,7 +72,7 @@ export async function simulate(
   }
   const points = [point(parts[0][0].coords[0]), ...parts.flat().map((p) => point(p.coords.at(-1)!))];
   const [terrain, weather] = await Promise.allSettled([
-    io.elevations(points),
+    io.elevations(points, path),
     io.temperature(points[Math.floor(points.length / 2)]),
   ]);
   const observed = terrain.status === 'fulfilled' ? terrain.value : [];
@@ -163,11 +165,14 @@ export async function simulate(
 }
 
 export async function plan(vehicle: VehicleSpec, start: number, io: Services, manual: Station[] = []) {
+  // A saved listing has no live status. Only regional simulations can assume access.
+  const eligible = (s: Station) =>
+    s.isOperational === true || (io.assumeListedAccess && s.isOperational === null && !!s.listing);
   if (
     manual.length > 5 ||
     manual.some(
       (s, i) =>
-        !s.isOperational ||
+        !eligible(s) ||
         s.maxPowerKw <= 0 ||
         manual.slice(0, i).some((t) => s.id === t.id || getDistance(position(s), position(t)) < 100),
     )
@@ -199,7 +204,7 @@ export async function plan(vehicle: VehicleSpec, start: number, io: Services, ma
     const candidates = chargers
       .filter(
         (s) =>
-          s.isOperational &&
+          eligible(s) &&
           s.maxPowerKw >= 50 &&
           !tried.has(s.id) &&
           stops.every((t) => getDistance(position(t), position(s)) >= 100),

@@ -1,7 +1,7 @@
 import { db } from '@/db/client';
 import { vehicleModels } from '@/db/schema';
 import { eq } from 'drizzle-orm';
-import { models } from './sample';
+import { models } from './regional';
 
 export const demo =
   process.env.VOLTAIC_DEMO === 'true' ||
