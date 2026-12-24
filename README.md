@@ -1,257 +1,173 @@
-# Voltaic — EV Journey Intelligence Platform ⚡
+[![Voltaic EV journey planner. A silver electric car beneath a route to a charging station.](docs/assets/automotive.svg)](docs/assets/automotive.svg)
 
-<img width="1920" height="1280" alt="Image" src="https://github.com/user-attachments/assets/7c830707-4907-4659-8b48-73465a8957e9" />
+# Voltaic
 
-[![Next.js](https://img.shields.io/badge/Next.js-16.1.6-black?style=for-the-badge&logo=next.js)](https://nextjs.org/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.0-blue?style=for-the-badge&logo=typescript)](https://www.typescriptlang.org/)
-[![Supabase](https://img.shields.io/badge/Supabase-3ECF8E?style=for-the-badge&logo=supabase&logoColor=white)](https://supabase.com/)
-[![PostGIS](https://img.shields.io/badge/PostGIS-336791?style=for-the-badge&logo=postgresql&logoColor=white)](https://postgis.net/)
-[![Mapbox](https://img.shields.io/badge/Mapbox-000000?style=for-the-badge&logo=mapbox&logoColor=white)](https://mapbox.com/)
-[![Status](https://img.shields.io/badge/Status-MVP%20Complete-brightgreen?style=for-the-badge)](https://github.com/)
+**Estimate how much charge an electric car will have when it arrives.** Voltaic turns a route, a vehicle and a starting battery level into an elevation profile, an energy estimate and a charging plan.
 
-> **⚠️ Disclaimer:** Voltaic is a research and academic project. Range predictions are estimates derived from physics models and should not be solely relied upon for real-world trip planning. Always verify charging availability before long-distance EV journeys.
+[![Next.js](docs/assets/next.svg)](web/src/app) [![Mapbox](docs/assets/map.svg)](web/src/lib/external-apis/mapbox.ts) [![Vitest](docs/assets/vitest.svg)](web/src/integration) [![TypeScript](docs/assets/ts.svg)](web/src/lib/journey.ts) [![PostgreSQL](docs/assets/pg.svg)](web/src/db/schema.ts)
 
----
+[Try it locally](#run-locally) · [Walkthrough](#walkthrough) · [Energy model](#energy-model) · [Charging](#charging-decisions) · [Architecture](#architecture) · [Tests](#verification)
 
-## Problem Statement
+## Plan a journey
 
-- **The ARAI Gap:** India's ARAI-certified EV ranges are measured under ideal lab conditions — flat surface, 23°C, no AC, constant speed. Real-world Indian roads deviate dramatically, with drivers experiencing **30–40% less range** than the certified figure in practice.
+### Cross a mountain pass
 
-- **Navigation Blind Spots:** Generic apps like Google Maps and Apple Maps are fundamentally blind to the physics of electric mobility. They cannot account for elevation change, thermal battery degradation, or connector compatibility — the three factors that most impact EV range in India.
+Follow a 120 km road from Vale to Summit Park. The uphill section uses extra energy, and the charging stop appears as a vertical jump in the battery trace.
 
-- **Range Anxiety:** The fear of running out of charge mid-journey is the single largest psychological barrier to EV adoption in India, especially for intercity travel across terrain like the Western Ghats and Nilgiri Hills.
+[![Compact EV starting at 80%, stopping at Lake Crossing and arriving with 86.8% estimated charge](docs/assets/pass.webp)](docs/assets/pass.webp)
 
-- **No India-First Tooling:** Existing EV routing tools are built for western markets. They ignore India-specific realities — extreme summer heat (>40°C), state-wise electricity tariff variations, and the specific EV models dominating the Indian market (Tata, MG, Mahindra).
+The local sample uses synthetic terrain, weather, vehicles and charging stations. The planner runs the same battery calculations in both sample and connected modes.
 
-- There is a critical need for a **purpose-built Journey Intelligence Platform** that treats every EV route as a physics problem and delivers transparent, explainable, confidence-scored predictions.
+## Walkthrough
 
----
+### Compare stops and terrain
 
-## Project Objective
+Watch the planner calculate the pass, switch to a manually selected stop, compare a level road and flag a trip that runs out of charge.
 
-**Voltaic** is an advanced EV Journey Intelligence Platform engineered to eliminate range anxiety for Indian EV owners through physics-backed, context-aware route predictions.
+[![Recorded planner session changing the stop, vehicle, road and starting charge](docs/assets/walkthrough.gif)](docs/assets/walkthrough.gif)
 
-The platform aims to:
-- **Physics-Based Energy Prediction:** Calculate aerodynamic drag, rolling resistance, gradient forces, and thermal penalties for every 5km segment of any route — no machine learning, pure Newtonian mechanics.
-- **Trust Score™:** Provide a proprietary 0–100% confidence score that tells users *how reliable* a prediction is and *why*, based on data quality factors like weather staleness and elevation resolution.
-- **Recursive Auto-Rescue Algorithm:** Automatically detect when SoC will drop below 25% mid-route and inject optimal charging stops using an A*-inspired heuristic — recursively re-simulating until the route is safe.
-- **State-Wise Economics Engine:** Compare EV running costs against ICE vehicles using accurate electricity tariff data from all 22 Indian states, with CO₂ avoidance quantification per trip.
-- **Vehicle Comparison Garage:** Side-by-side comparison of 12 popular Indian-market EVs using real-world (not ARAI) range data, with full physics parameter profiles.
+[Open the still result](docs/assets/pass.webp) · [Inspect the sample inputs](web/src/lib/sample.ts)
 
----
+<details>
+<summary><strong>Configure a vehicle and choose a route</strong></summary>
 
-## Sustainable Development Goals (SDGs)
+### Set the starting battery
 
-This project aligns with the following United Nations Sustainable Development Goals:
+Choose a vehicle to see its usable battery capacity and mass. Set the initial charge, then select a sample road.
 
-### SDG 7: Affordable and Clean Energy
-- **Target 7.3:** Voltaic's Economics dashboard explicitly quantifies savings from home vs. public charging, encouraging off-peak home charging (cleaner, cheaper grid power) and optimizing how Indians consume EV energy.
+[![Vehicle selector, 28.5 kWh usable battery, charge slider and synthetic Highland pass](docs/assets/setup.webp)](docs/assets/setup.webp)
 
-### SDG 9: Industry, Innovation and Infrastructure
-- **Target 9.5:** Voltaic is a first-of-its-kind physics engine for EV mobility in India. It also maps and rates India's emerging charging infrastructure across 2,400+ stations, contributing directly to infrastructure transparency and reliability.
+### Explore the map
 
-### SDG 11: Sustainable Cities and Communities
-- **Target 11.6:** By making long-distance EV travel predictable and stress-free, Voltaic accelerates the shift away from fossil-fuel vehicles in Indian cities, directly reducing urban air pollution and transport-related emissions.
+This earlier interface shows a Mapbox route across southern India. The station popup, displayed price and online indicator belong to that version.
 
-### SDG 12: Responsible Consumption and Production
-- **Target 12.8:** The Economics page provides exact CO₂ avoidance calculations per trip, per month, and per year — making the environmental impact of EV ownership tangible and personal, promoting informed consumption decisions.
+[![Earlier Chennai to Kanyakumari map with a selected charger near Madurai and original Mapbox attribution](https://github.com/user-attachments/assets/37915a12-9345-4c6d-84c0-543150eed889)](https://github.com/user-attachments/assets/37915a12-9345-4c6d-84c0-543150eed889)
 
-### SDG 13: Climate Action
-- **Target 13.3:** Every trip planned through Voltaic is a trip taken in an electric vehicle instead of a petrol/diesel one. The platform quantifies this contribution to climate action at the individual level, making it visible and motivating.
+Map © [Mapbox](https://www.mapbox.com/about/maps/) © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
 
----
+</details>
 
-## Proposed Solution
+<details>
+<summary><strong>Find a station and change the charging plan</strong></summary>
 
-Voltaic uses a **"Journey Intelligence Platform" Architecture**. Unlike generic navigation apps that treat all vehicles as ICE, Voltaic models every route as a physics problem, segmenting it into 5km chunks and applying first-principles mechanics at each step.
+### Compare station power
 
-### Architecture & Workflow:
+Filter the station list by power and check the listed connectors. Sample distances mark positions along the road.
 
-*High-level system architecture showing data flow from user input to physics-backed route intelligence*
+[![Three synthetic CCS2 stations at the 30, 55 and 95 kilometre markers](docs/assets/stations.webp)](docs/assets/stations.webp)
 
-<img width="1693" height="929" alt="Image" src="https://github.com/user-attachments/assets/53eeb882-a336-46e0-8e93-7b2b333c8034" />
+### Charge earlier
 
-1. **Journey Input:** User enters origin, destination, current vehicle, and battery State of Charge (SoC %). The Mapbox Geocoding API resolves location names to coordinates.
-2. **Route Geometry:** The Mapbox Directions API fetches the full GeoJSON route polyline, segmented into uniform 5km chunks for physics analysis.
-3. **Environmental Data Layer:** Elevation data is resolved via a two-tier cache (L1 in-memory → L2 PostgreSQL). Live weather (temperature, wind, rain) is fetched from OpenWeatherMap at the route midpoint.
-4. **Physics Engine:** For each segment, four forces are calculated — aerodynamic drag, rolling resistance, gradient resistance, and thermal penalty — producing a per-segment energy consumption in kWh.
-5. **Auto-Rescue Intervention:**
-    - **Green Route:** SoC remains above 25% throughout — route returned as safe.
-    - **Panic Point Detected:** SoC drops below 25% — the algorithm finds the nearest high-power charger, injects it as a waypoint, and recursively re-simulates up to 5 times.
-6. **Trust Score Calculation:** A confidence score (0–100%) is computed by penalizing for stale weather data, low-resolution elevation, and complex route geometry — making the prediction transparent, not a black box.
-7. **Journey Intelligence Report:** Results are rendered on an interactive Mapbox map with an elevation profile chart, energy breakdown card, charger popups with reliability scores, and a color-coded Trust Score badge (Green ≥70% / Orange 40–70% / Red <40%).
+Select Ridge Station at kilometre 55. The longer drive after this stop leaves an estimated 79.2% at the destination.
 
----
+[![Manual stop at Ridge Station with a battery jump at 55 km and a recalculated arrival estimate](docs/assets/manual.webp)](docs/assets/manual.webp)
 
-## 🛠️ Technologies Used
+</details>
 
-### **Frontend Stack**
-- **Framework:** Next.js 16.1.6 (App Router with React Server Components)
-- **Language:** TypeScript 5.x
-- **UI Library:** shadcn/ui (Radix UI Primitives)
-- **Styling:** TailwindCSS v4 (Zero-Runtime CSS)
-- **Animations:** Framer Motion (spring physics, layout transitions)
-- **Maps:** Mapbox GL JS + react-map-gl
-- **Data Visualization:** Recharts (Elevation profiles, Energy breakdown charts, Economics comparisons)
-- **State Management:** TanStack Query (server state) + Zustand
+<details>
+<summary><strong>Read a warning or an incomplete journey</strong></summary>
 
-### **Backend & Database Stack**
-- **Database:** Supabase (PostgreSQL + PostGIS extension)
-- **ORM:** Drizzle ORM (type-safe SQL queries + migrations)
-- **Validation:** Zod V3 (runtime input validation for Server Actions)
-- **Authentication:** Supabase Auth + @supabase/ssr (cookie-based server-side sessions)
-- **API Architecture:** Next.js Server Actions (zero API drift, end-to-end TypeScript safety)
+### Identify missing inputs
 
-### **External API Integrations**
-- **Mapbox Directions API:** Route geometry, distance, and duration
-- **Mapbox Geocoding API:** Place name → coordinate resolution
-- **Open-Meteo Elevation API:** Altitude data for route segments (PostgreSQL-cached)
-- **OpenWeatherMap API:** Real-time temperature, wind speed, and rainfall per route
+When weather and elevation are unavailable, the result names the substitute assumptions. Here the chart shows level terrain at 25 °C.
 
-### **Physics Engine**
-- **Approach:** Deterministic Newtonian mechanics — no ML models, no GPU inference
-- **Model:** 4-force physics model (Aero drag + Rolling resistance + Gradient + Thermal penalty)
-- **Segmentation:** 5km route chunks (100 segments for a 500km route, not 5,000)
-- **Caching:** Two-tier elevation cache achieves Zero-API Runs for most Indian highway routes
+[![Missing inputs warning above a flat terrain trace and a charging intervention](docs/assets/missing.webp)](docs/assets/missing.webp)
 
----
+### Locate battery depletion
 
-## 📸 System Visuals
+Start the unserved pass at 40%. The chart stops near kilometre 64, where the model runs out of usable energy.
 
-### 1. Economics & TCO Dashboard
-*State-wise electricity tariff comparison, animated monthly savings KPI cards, CO₂ avoidance metrics, and a breakeven period calculator — EV vs. ICE, per state, per vehicle.*
+[![Out of range result showing 63.9 km travelled and zero remaining charge](docs/assets/depleted.webp)](docs/assets/depleted.webp)
 
-<img width="1920" height="1280" alt="Image" src="https://github.com/user-attachments/assets/03c9536f-e3d0-4b6b-8c79-dc395d45d700" />
+</details>
 
-### 2. Elevation Profile & Energy Consumption Chart
-*A Recharts area chart overlaying altitude vs. distance with segment-by-segment energy consumption — visualizing exactly where the Western Ghats or a steep highway ramp costs the battery.*
+## Why terrain matters
 
-<img width="1920" height="1280" alt="Image" src="https://github.com/user-attachments/assets/fc936e48-cc11-42b3-a2e1-fbf7bda0bafa" />
+Two roads of equal length can demand different amounts of energy. A climb costs energy immediately. A later descent can return part of that energy, provided the car gets there first and the battery has room.
 
-### 3. EV Comparison Garage
-*Head-to-head comparison of up to 3 Indian-market EVs — real-world range vs. ARAI range, battery specs, charging speeds, and pricing. Cloud-synced for authenticated users.*
+Voltaic follows the route in order. It shows the lowest charge as well as the arrival estimate, so a high battery level after a stop cannot hide a difficult first leg.
 
-<img width="1920" height="1280" alt="Image" src="https://github.com/user-attachments/assets/c69789a9-f077-4561-aa88-5646d9daa726" />
+- **Configure the car.** Each model supplies mass, usable capacity, drag, frontal area, tyre resistance and efficiency values.
+- **Read the road.** Compare elevation in metres and battery percentage against the same distance axis. Hover over the chart for individual samples.
+- **Test a stop.** Choose a listed station or let the planner suggest one. Review the estimated charge on arrival and the energy added.
 
+## Energy model
 
+At a steady speed, the motor needs to overcome air drag, rolling resistance and the effect of gravity along the road. On a steep descent, gravity can supply more energy than the car needs to maintain speed. The motor can then recover some of the surplus. Heating and cooling still draw energy.
 
----
+[![Three consecutive segments showing traction, opposing drag and rolling resistance, vertical weight, motor braking and battery energy](docs/assets/physics.svg)](docs/assets/physics.svg)
 
-## 💻 Local Development Setup
+[Static force diagram](docs/assets/forces.svg) · [Equations and independent checks](docs/model.md) · [Engine source](web/src/lib/physics/engine.ts)
 
-### Prerequisites
-- Node.js 18+ and npm/pnpm
-- A Supabase project (for database + auth)
-- Mapbox account (for routing + geocoding tokens)
-- OpenWeatherMap API key
+### One kilometre on level ground
 
-### 1. Clone the Repository
-```bash
-git clone https://github.com/yourusername/voltaic.git
-cd voltaic/web
-```
+At 80 km/h and 25 °C, the 1,400 kg Compact EV faces about 229.57 N of drag and 137.34 N of rolling resistance. Multiply the combined force by 1,000 m to get 366,914 joules of wheel work. Divide by 3,600,000 to convert to kWh, then by 0.90 for drivetrain efficiency. The battery supplies **0.11325 kWh**, about 0.40 percentage points of its 28.5 kWh usable capacity.
 
-### 2. Install Dependencies
-```bash
-npm install
-# or
-pnpm install
-```
+## Charging decisions
 
-### 3. Set Up Environment Variables
-Create a `.env.local` file in the root of `apps/web`:
-```env
-NEXT_PUBLIC_MAPBOX_TOKEN=your_mapbox_token
-NEXT_PUBLIC_SUPABASE_URL=your_supabase_url
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
-DATABASE_URL=your_supabase_postgres_url
-OPENWEATHER_API_KEY=your_openweathermap_key
-OPEN_ELEVATION_URL=https://api.open-meteo.com
-```
+The planner samples each driving leg every five kilometres and includes the final fraction. If charge drops below a 25% planning reserve, it looks for operational stations rated at least 50 kW within ten kilometres of the route.
 
-### 4. Run the Development Server
-```bash
+It ranks candidates by distance from the reserve crossing and their offset from the road. It then requests a route through a candidate and simulates the drive again. A station across a river might look close on the map and still require an impractical detour.
+
+This **bounded greedy search** tries at most ten detours and allows up to five stops including manual choices. It can miss a better sequence. A low reserve triggers a search, while reaching zero ends the simulation.
+
+### Highland pass from start to finish
+
+The Compact EV starts with 22.8 kWh. It reaches Lake Crossing at 37.2%, adds 17.89 kWh and finishes with an estimated 86.8%. Without that stop it would finish at 24.0%, just below reserve.
+
+[![Synthetic 120 km route with elevation, 80% starting battery, recharge at 95 km and 86.8% arrival](docs/assets/trace.svg)](docs/assets/trace.svg)
+
+The full journey uses 15.95 kWh net of regeneration. The charging energy is counted separately. [See the simulation and candidate selection](web/src/lib/journey.ts).
+
+## Architecture
+
+[![Journey form to server action, driving legs, terrain and weather, physics, station lookup, rerouting and the displayed battery trace](docs/assets/architecture.svg)](docs/assets/architecture.svg)
+
+Next.js and React handle the planner. TanStack Query manages requests, Zod checks inputs and Recharts plots the results. In connected mode, Mapbox provides location search in India, driving directions and map tiles. Open-Meteo supplies heights and OpenWeather supplies a temperature sample. Drizzle reads vehicles, stations and cached elevations from PostgreSQL.
+
+## Run locally
+
+Use Node.js 24 and npm. A fresh checkout starts with the sample roads and needs no credentials.
+
+```sh
+git clone https://github.com/Rohit7606/Voltaic.git
+cd Voltaic/web
+npm ci
 npm run dev
 ```
 
-The application will be available at `http://localhost:3000`
+Open [localhost:3000](http://localhost:3000), select **Compact EV**, leave the starting charge at **80%** and calculate **Highland pass**. Try **Level road** next. The arrival estimate changes to 27.3% without a charging stop.
 
----
+### Connected mode and deployment
 
-## 📊 Project Status
+For provider-backed routes, configure the [environment](docs/guide.md#connected-mode) and supply an active vehicle catalog. For a Node deployment, use `web` as the application root, run `npm ci` and `npm run build`, then serve with `npm start`. Set public map configuration before building. Keep database credentials and weather keys on the server.
 
-| Domain | Status | Notes |
-|:-------|:-------|:------|
-| **Route Planner** | ✅ **Complete** | Physics engine, Auto-Rescue, Trust Score live |
-| **Physics Engine** | ✅ **Stable** | 4-force Newtonian model with thermal penalties |
-| **Database** | ✅ **Active** | 12 vehicle profiles, 2,400+ charging stations seeded |
-| **Authentication** | ✅ **Secure** | Supabase OAuth (GitHub) + server-side sessions |
-| **EV Garage** | ✅ **Complete** | 12 Indian-market EVs with cloud sync |
-| **Economics Engine** | ✅ **Complete** | 22 Indian states with real tariff data |
-| **PWA** | ✅ **Active** | Installable, offline-capable, mobile-optimized |
-| **Saved Routes** | 🔄 **In Progress** | Roadmap Phase 3 |
-| **Vercel Deployment** | 🔄 **In Progress** | CI/CD pipeline pending |
+## Verification
 
----
+Run these commands from `web`. The [CI workflow](.github/workflows/checks.yml) uses sample mode.
 
-## ⚙️ Physics Engine Methodology
-
-Voltaic computes energy consumption deterministically — no machine learning, just physics. For every 5km route segment, four forces are resolved:
-
-**1. Aerodynamic Drag Force**
-```
-F_aero = 0.5 × Cd × A × ρ × v_relative²
-```
-Where `Cd` is the vehicle's drag coefficient, `A` is frontal area (m²), `ρ` is air density (1.225 kg/m³), and `v_relative` includes headwind speed.
-
-**2. Rolling Resistance Force**
-```
-F_roll = Crr × m × g × rain_multiplier
-```
-The `rain_multiplier` scales from 1.0 (dry) to 1.5 (heavy rain) using live weather data.
-
-**3. Gradient Resistance Force**
-```
-F_grade = m × g × sin(arctan(elevation_change / horizontal_distance))
-```
-A negative grade enables regenerative braking energy recovery at `regen_efficiency`.
-
-**4. Total Energy Per Segment**
-```
-If F_total > 0:  Energy = (F_total × distance) / motor_efficiency      [consumption]
-If F_total < 0:  Energy = (F_total × distance) × regen_efficiency       [recovery]
-
-Final Energy (kWh) = Energy (Joules) / 3,600,000
+```sh
+npm run typecheck
+npm run lint
+npm test
+npm run build
 ```
 
-**Thermal Penalty Model**
-```
-If temperature > 25°C:  penalty = (temp − 25) × thermal_coefficient_heat
-If temperature < 15°C:  penalty = (15 − temp) × thermal_coefficient_cold
+The [unit tests](web/src/lib/physics/__tests__) check forces, work and geometry. [Integration tests](web/src/integration) exercise battery limits, route recalculation, unreachable stations and provider responses with local fixtures.
 
-Final Energy = Base Energy × (1 + penalty)
-```
+## Reading the estimates
 
-This ensures that driving a Tata Nexon EV through Rajasthan in 44°C heat is correctly modeled as significantly more expensive than the same route in October.
+- The model assumes 80 km/h, one temperature and a full recharge at each reached stop. Driving time excludes charging and queues.
+- Short hills can disappear between samples. Traffic, acceleration, wind, battery ageing and charging curves are outside this model.
+- Check the map, connector compatibility, site access and current availability before travel. The estimates have no measured on-road accuracy rating. The separate fleet dashboard uses simulated data.
 
----
+## Sustainability & Social Impact
 
-## 🎯 Key Features
+<table>
+<tr><td width="64"><img src="docs/assets/energy.svg" width="54" alt="Sun and electric bolt"></td><td><strong><a href="https://sdgs.un.org/goals/goal7">SDG 7 — Affordable and Clean Energy</a></strong><br>Comparing battery demand with charging locations helps drivers explore where electricity is needed along a journey.</td></tr>
+<tr><td width="64"><img src="docs/assets/climate.svg" width="54" alt="Earth inside a climate action eye"></td><td><strong><a href="https://sdgs.un.org/goals/goal13">SDG 13 — Climate Action</a></strong><br>Changing terrain and vehicle assumptions makes the energy demands of electric travel easier to explain. Energy savings and emissions reductions have not been measured.</td></tr>
+</table>
 
-- ✅ **Physics-Based Route Simulation:** Computes real energy cost per segment using aerodynamic, rolling, gradient, and thermal force models
-- ✅ **Trust Score™:** Proprietary 0–100% confidence metric explaining prediction reliability — no black-box outputs
-- ✅ **Recursive Auto-Rescue:** A*-inspired algorithm that auto-injects optimal charging stops when SoC < 25%, recursively re-simulating up to 5 times
-- ✅ **Smart Panic Suppression:** Prevents false alarm cascading when vehicle is already en route to a planned charger
-- ✅ **Zero-API Elevation Cache:** Two-tier (in-memory + PostgreSQL) caching with linear interpolation achieves zero external calls for most Indian highway routes
-- ✅ **State-Wise Economics Engine:** Accurate home vs. public charging costs across 22 Indian states with CO₂ avoidance quantification
-- ✅ **Intelligent Charger Rating:** Scores each charger (0–100) on operational status, power output, and network reputation — "Recommended" badges for top scorers
-- ✅ **EV Comparison Garage:** 12 Indian-market EVs with real-world range data, cloud-synced for authenticated users
-- ✅ **Progressive Web App:** Fully installable on mobile, offline-capable with a service worker
-- ✅ **Green AI Design:** Pure deterministic physics — no GPU inference, no model training, no AI API calls
+## Further reading
 
----
-
-<p align="center">
-  <strong>Eliminating Range Anxiety. Accelerating India's EV Future.</strong><br>
-  Built with ❤️ by Rohit!
-</p>
+[Architecture, configuration and verification](docs/guide.md) · [Model and algorithms](docs/model.md) · [Project history and licensing](docs/guide.md#project-history)
