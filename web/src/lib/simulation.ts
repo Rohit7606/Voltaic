@@ -1,4 +1,4 @@
-import { vehicleModels } from "@/db/schema";
+
 
 export interface FleetVehicle {
     id: string;
@@ -13,7 +13,7 @@ export interface FleetVehicle {
 }
 
 // Mock Fleet Generator
-export function generateFleetStatus(vehicles: typeof vehicleModels.$inferSelect[]): FleetVehicle[] {
+export function generateFleetStatus(vehicles: {id:string;name:string}[]): FleetVehicle[] {
     const fleet: FleetVehicle[] = [];
     // Mumbai Coordinates
     const baseLat = 19.0760;

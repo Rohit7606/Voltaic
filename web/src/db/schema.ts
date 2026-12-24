@@ -1,4 +1,4 @@
-import { pgTable, serial, text, timestamp, boolean, real, uuid, integer, jsonb, index } from 'drizzle-orm/pg-core';
+import { pgTable, text, timestamp, boolean, real, uuid, integer, jsonb, index } from 'drizzle-orm/pg-core';
 
 // Vehicle Models Table
 export const vehicleModels = pgTable('vehicle_models', {

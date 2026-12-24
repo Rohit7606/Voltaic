@@ -4,7 +4,7 @@ config({ path: '.env.local' });
 import { db } from '../db/client';
 import { vehicleModels } from '../db/schema';
 import { v4 as uuidv4 } from 'uuid';
-import { eq, and } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 
 async function seedFleetExpansion() {
     console.log('🚙 Expanding the Garage with more Indian EVs...');

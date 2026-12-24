@@ -1,7 +1,7 @@
 
 import { db } from "../db/client";
 import { chargingStations } from "../db/schema";
-import { count, sql, desc } from "drizzle-orm";
+import { count, desc } from "drizzle-orm";
 
 async function checkIndiaData() {
     // 1. Total Count

@@ -36,7 +36,7 @@ async function reproduce() {
         console.log(`✅ Result Success. Final SoC: ${res.data.finalSoC.toFixed(1)}%`);
         const stops = res.data.injectedStops || [];
         console.log(`🔌 Stops Injected: ${stops.length}`);
-        stops.forEach((s: any, i: number) => {
+        stops.forEach((s, i: number) => {
             console.log(`   ${i + 1}. ${s.name} [${s.latitude.toFixed(4)}, ${s.longitude.toFixed(4)}]`);
         });
 

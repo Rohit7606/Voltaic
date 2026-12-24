@@ -31,7 +31,6 @@ async function seedOpenChargeMap() {
         console.log(`📡 Received ${data.length} stations from OCM.`);
 
         let newCount = 0;
-        let updateCount = 0;
 
         for (const station of data) {
             // Map OCM to our Schema
@@ -42,7 +41,7 @@ async function seedOpenChargeMap() {
             let maxPower = 0;
             const connectorTypes: string[] = [];
 
-            connections.forEach((conn: any) => {
+            connections.forEach((conn: {PowerKW?:number;ConnectionType?:{Title?:string}}) => {
                 if (conn.PowerKW && conn.PowerKW > maxPower) maxPower = conn.PowerKW;
                 if (conn.ConnectionType?.Title) connectorTypes.push(conn.ConnectionType.Title);
             });
@@ -73,7 +72,6 @@ async function seedOpenChargeMap() {
                 // Update
                 // We typically skip overwrite unless we want to refresh
                 // For now, let's skip to speed up
-                // updateCount++;
             } else {
                 // Insert
                 await db.insert(chargingStations).values({

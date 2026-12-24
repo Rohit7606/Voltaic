@@ -1,4 +1,3 @@
-import { db } from "../db/client";
 import { openElevationClient } from "../lib/external-apis/elevation";
 
 // Route: Chennai -> Ooty

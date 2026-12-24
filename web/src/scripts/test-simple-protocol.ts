@@ -8,7 +8,6 @@ config({ path: path.resolve(process.cwd(), '.env.local') });
 import { calculateRoute } from "../actions/route/calculateRoute";
 import { db } from "../db/client";
 import { vehicleModels } from "../db/schema";
-import { eq } from "drizzle-orm";
 
 async function runTest() {
     console.log("🚀 Starting Simple Protocol Test...");
@@ -43,7 +42,7 @@ async function runTest() {
 
         if (result.data.injectedStops && result.data.injectedStops.length > 0) {
             console.log(`   ✅ Injected ${result.data.injectedStops.length} Chargers:`);
-            result.data.injectedStops.forEach((stop: any, idx: number) => {
+            result.data.injectedStops.forEach((stop, idx: number) => {
                 console.log(`      ${idx + 1}. ${stop.name} (${stop.maxPowerKw}kW)`);
             });
         } else {

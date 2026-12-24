@@ -1,11 +1,9 @@
-import { db } from "../src/db/client";
 import { chargingStations } from "../src/db/schema";
+import { db } from "../src/db/client";
 
 async function main() {
     console.log("Seeding demo chargers for Chennai -> Pondicherry route...");
 
-    const start = { lat: 13.0827, lng: 80.2707 }; // Chennai
-    const end = { lat: 11.9139, lng: 79.8145 };   // Pondicherry
 
     const chargers = [
         {

@@ -1,5 +1,4 @@
-import { db } from "@/db/client";
-import { vehicleModels } from "@/db/schema";
+import {vehicles} from "@/lib/catalog";
 import { generateEfficiencyHistory, generateFleetStatus } from "@/lib/simulation";
 import { FleetTable } from "@/components/dashboard/FleetTable";
 import { EfficiencyChart } from "@/components/dashboard/EfficiencyChart";
@@ -10,32 +9,32 @@ export const dynamic = 'force-dynamic';
 
 export default async function DashboardPage() {
     // 1. Fetch real DB vehicles
-    const vehiclesData = await db.select().from(vehicleModels);
+    const vehiclesData = await vehicles();
 
     // 2. Generate Active Fleet Simulation
     const fleet = generateFleetStatus(vehiclesData);
     const efficiencyData = generateEfficiencyHistory();
 
     // Stats
-    const totalVehicles = vehiclesData.length * 4; // Mock scale
+    const totalVehicles = fleet.length;
     const activeRoutes = fleet.filter(v => v.status === "driving").length;
-    const avgEfficiency = 14.2;
+    const avgEfficiency = (efficiencyData.reduce((n,r)=>n+r.consumption,0)/efficiencyData.length).toFixed(1);
 
     return (
-        <div className="h-full w-full overflow-y-auto pt-24 px-8 pb-10 bg-black">
+        <div className="h-full w-full overflow-y-auto pt-8 px-4 pb-10 bg-black">
             <div className="space-y-8 container mx-auto max-w-7xl">
 
                 {/* Header */}
-                <div className="flex items-end justify-between">
+                <div className="flex flex-wrap items-end justify-between">
                     <div>
-                        <h1 className="text-3xl font-bold tracking-tight text-white">Mission Control</h1>
-                        <p className="text-neutral-400 mt-1">Real-time telemetry and fleet operations.</p>
+                        <h1 className="text-3xl font-bold tracking-tight text-white">Fleet simulation</h1>
+                        <p className="text-neutral-400 mt-1">Illustrative vehicles and energy use. Data changes on refresh.</p>
                     </div>
                     <div className="text-right">
                         <div className="text-2xl font-mono text-primary font-bold">
                             {new Date().toLocaleTimeString("en-US", { hour: '2-digit', minute: '2-digit' })}
                         </div>
-                        <div className="text-xs text-neutral-500 font-mono uppercase">System Active</div>
+                        <div className="text-xs text-neutral-500 font-mono uppercase">Sample data</div>
                     </div>
                 </div>
 
@@ -48,7 +47,7 @@ export default async function DashboardPage() {
                         </CardHeader>
                         <CardContent>
                             <div className="text-3xl font-bold text-white">{totalVehicles}</div>
-                            <p className="text-xs text-neutral-500 mt-1">Across 4 zones</p>
+                            <p className="text-xs text-neutral-500 mt-1">Simulated vehicles</p>
                         </CardContent>
                     </Card>
 
@@ -76,7 +75,7 @@ export default async function DashboardPage() {
                 </div>
 
                 {/* Main Content Grid */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 h-[400px]">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 auto-rows-[400px] min-w-0">
                     {/* Left: Active Fleet Grid */}
                     <div className="h-full overflow-hidden">
                         <FleetTable fleet={fleet} />

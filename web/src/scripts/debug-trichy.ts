@@ -3,7 +3,6 @@ import { config } from "dotenv";
 config({ path: ".env.local" });
 
 import { calculateRoute } from "../actions/route/calculateRoute";
-import { chargingStations } from "../db/schema";
 
 // Chennai -> Trichy Coords
 const CHENNAI = { lat: 13.0827, lng: 80.2707 };
@@ -21,10 +20,10 @@ async function main() {
 
     if (result.success && result.data) {
         console.log(`✅ Route Calculated!`);
-        console.log(`   Distance: ${(result.data.distance / 1000).toFixed(1)} km`);
+        console.log(`   Distance: ${(result.data.distanceKm).toFixed(1)} km`);
         console.log(`   Stops: ${result.data.injectedStops?.length || 0}`);
 
-        result.data.injectedStops?.forEach((s: any, i: number) => {
+        result.data.injectedStops?.forEach((s, i: number) => {
             console.log(`   Stop ${i + 1}: ${s.name} (${s.latitude}, ${s.longitude})`);
         });
     } else {

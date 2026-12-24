@@ -32,7 +32,7 @@ async function test() {
 
         if (res.data.injectedStops && res.data.injectedStops.length > 0) {
             console.log("🔌 Injected Stops (Active):");
-            res.data.injectedStops.forEach((s: any) => console.log(`   - ${s.name} (${s.maxPowerKw}kW)`));
+            res.data.injectedStops.forEach((s) => console.log(`   - ${s.name} (${s.maxPowerKw}kW)`));
         } else {
             console.log("⚠️ No Charging Stops Injected (Did panic trigger?)");
         }

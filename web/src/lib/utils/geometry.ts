@@ -1,96 +1,93 @@
 export interface Point {
-    lat: number;
-    lng: number;
+  lat: number;
+  lng: number;
 }
-
+export type Coord = [number, number];
+export type Line = { type: 'LineString'; coordinates: Coord[] };
 export interface Segment {
-    coords: [number, number][]; // [lng, lat]
-    distance: number; // meters
+  coords: Coord[];
+  distance: number;
 }
-
-function toRad(value: number): number {
-    return (value * Math.PI) / 180;
+export const point = ([lng, lat]: Coord): Point => ({ lng, lat });
+const rad = (value: number) => (value * Math.PI) / 180;
+export function valid(p: Point) {
+  return (
+    Number.isFinite(p.lat) && Math.abs(p.lat) <= 90 && Number.isFinite(p.lng) && Math.abs(p.lng) <= 180
+  );
 }
-
-// Haversine distance in meters
-export function getDistance(p1: Point, p2: Point): number {
-    const R = 6371e3; // Earth radius in meters
-    const dLat = toRad(p2.lat - p1.lat);
-    const dLon = toRad(p2.lng - p1.lng);
-    const lat1 = toRad(p1.lat);
-    const lat2 = toRad(p2.lat);
-
-    const a =
-        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-        Math.sin(dLon / 2) * Math.sin(dLon / 2) * Math.cos(lat1) * Math.cos(lat2);
-    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-
-    return R * c;
+export function getDistance(a: Point, b: Point) {
+  if (!valid(a) || !valid(b)) throw new RangeError('Invalid coordinates');
+  const h =
+    Math.sin(rad(b.lat - a.lat) / 2) ** 2 +
+    Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lng - a.lng) / 2) ** 2;
+  return 12742000 * Math.asin(Math.sqrt(Math.max(0, Math.min(1, h))));
 }
-
-// Simple implementation to split route into approximate segments
-export function segmentPolyline(coordinates: [number, number][], segmentLengthMeters: number): Segment[] {
-    const segments: Segment[] = [];
-    let currentSegment: [number, number][] = [coordinates[0]];
-    let currentDistance = 0;
-
-    for (let i = 0; i < coordinates.length - 1; i++) {
-        const p1 = { lat: coordinates[i][1], lng: coordinates[i][0] };
-        const p2 = { lat: coordinates[i + 1][1], lng: coordinates[i + 1][0] };
-        const dist = getDistance(p1, p2);
-
-        // If adding this point exceeds segment length substantially, we might cut it here.
-        // For MVP, we just accumulate.
-        // A better approach is to interpolate, but for now we just group existing points.
-
-        currentDistance += dist;
-        currentSegment.push(coordinates[i + 1]);
-
-        if (currentDistance >= segmentLengthMeters) {
-            segments.push({
-                coords: currentSegment,
-                distance: currentDistance
-            });
-            // Start new segment from the last point
-            currentSegment = [coordinates[i + 1]];
-            currentDistance = 0;
-        }
+export function lengths(coords: Coord[]) {
+  const d = [0];
+  for (let i = 1; i < coords.length; i++)
+    d.push(d[i - 1] + getDistance(point(coords[i - 1]), point(coords[i])));
+  return d;
+}
+// Rescale chainage within a single leg so the last sample is the actual waypoint.
+export function segmentPolyline(coords: Coord[], step: number, metres?: number): Segment[] {
+  if (!Number.isFinite(step) || step <= 0) throw new RangeError('Invalid sampling interval');
+  if (coords.length < 2) return [];
+  const d = lengths(coords),
+    raw = d[d.length - 1],
+    total = metres ?? raw;
+  if (!Number.isFinite(total) || total < 0 || total / step > 10000)
+    throw new RangeError('Invalid leg length');
+  if (!raw || !total) return [];
+  const segments: Segment[] = [];
+  let i = 1,
+    from = 0,
+    start = coords[0];
+  while (from < total) {
+    const to = total - from <= step + 1e-7 ? total : from + step;
+    const target = to === total ? raw : raw * (to / total);
+    const part = [start];
+    while (i < coords.length - 1 && d[i] < target) {
+      part.push(coords[i]);
+      i++;
     }
-
-    // Push remaining
-    if (currentSegment.length > 1) {
-        segments.push({
-            coords: currentSegment,
-            distance: currentDistance
-        });
-    }
-
-    return segments;
+    const a = coords[i - 1],
+      b = coords[i],
+      f = (target - d[i - 1]) / (d[i] - d[i - 1] || 1);
+    const end: Coord =
+      to === total ? coords[coords.length - 1] : [a[0] + f * (b[0] - a[0]), a[1] + f * (b[1] - a[1])];
+    part.push(end);
+    segments.push({ coords: part, distance: to - from });
+    from = to;
+    start = end;
+  }
+  return segments;
 }
 
-export function calculateRouteComplexity(geometry: any): number {
-    // Simple heuristic: Sinuosity (actual distance / straight line distance)
-    // Input geometry is GeoJSON LineString
-    const coords = geometry.coordinates;
-    if (!coords || coords.length < 2) return 0;
-
-    const start = { lat: coords[0][1], lng: coords[0][0] };
-    const end = { lat: coords[coords.length - 1][1], lng: coords[coords.length - 1][0] };
-
-    const straightDist = getDistance(start, end);
-
-    let actualDist = 0;
-    for (let i = 0; i < coords.length - 1; i++) {
-        actualDist += getDistance(
-            { lat: coords[i][1], lng: coords[i][0] },
-            { lat: coords[i + 1][1], lng: coords[i + 1][0] }
-        );
+// Local equirectangular projection for short road edges, in the India service area.
+export function project(p: Point, coords: Coord[], d = lengths(coords)) {
+  let gap = Infinity,
+    along = 0;
+  const k = Math.cos(rad(p.lat));
+  for (let i = 1; i < coords.length; i++) {
+    const a = point(coords[i - 1]),
+      b = point(coords[i]);
+    const x = (b.lng - a.lng) * k,
+      y = b.lat - a.lat;
+    const t = Math.max(
+      0,
+      Math.min(1, ((p.lng - a.lng) * k * x + (p.lat - a.lat) * y) / (x * x + y * y || 1)),
+    );
+    const dist = getDistance(p, { lng: a.lng + (b.lng - a.lng) * t, lat: a.lat + y * t });
+    if (dist < gap) {
+      gap = dist;
+      along = d[i - 1] + t * (d[i] - d[i - 1]);
     }
-
-    if (straightDist === 0) return 0;
-    const sinuosity = actualDist / straightDist;
-
-    // Normalize: 1.0 = straight, >1.5 = curvy
-    // Map 1.0->1.0 to 0, 1.5 to 1.0 (clamped)
-    return Math.min(1, Math.max(0, (sinuosity - 1.0) * 2));
+  }
+  return { gap, along };
+}
+export function calculateRouteComplexity(geometry: { coordinates: Coord[] }) {
+  const c = geometry.coordinates;
+  if (c.length < 2) return 0;
+  const direct = getDistance(point(c[0]), point(c[c.length - 1]));
+  return direct ? Math.max(0, Math.min(1, (lengths(c)[c.length - 1] / direct - 1) * 2)) : 0;
 }

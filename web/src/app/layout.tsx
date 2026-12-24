@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { Outfit } from "next/font/google"; // Using Outfit for Geometric Tech aesthetic
+import "@fontsource-variable/outfit/index.css";
 import "./globals.css";
 import { Providers } from "./providers";
 
-const outfit = Outfit({ subsets: ["latin"] });
+
 
 export const metadata: Metadata = {
   title: "Voltaic - EV Journey Intelligence",
@@ -16,8 +16,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <body className={outfit.className}>
+    <html lang="en" suppressHydrationWarning>
+      <body className="font-sans">
         <Providers>{children}</Providers>
       </body>
     </html>

@@ -2,7 +2,6 @@
 import { PhysicsEngine } from "../lib/physics/engine";
 import { db } from "../db/client";
 import { vehicleModels } from "../db/schema";
-import { eq } from "drizzle-orm";
 
 async function verifyPhysics() {
     console.log("🔬 Verifying Physics Engine...");
