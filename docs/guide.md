@@ -45,9 +45,11 @@ On 24 December 2026 the Windows run at e4af866 used Node 24.22.3 and npm 11.6.2 
 | Nexon.ev Long Range, 80%, Chennai to Bengaluru | Depletion at 193.4 km |
 | Station filter at 150 kW | Empty result |
 
-The production server was exercised separately in Chromium at 320, 375, 390, 768 and 1280 px and WebKit at 390 px. Full selection changes ran on desktop. Mobile checks covered calculation, both hill directions, depletion, station filtering and fleet layout. These runs used offline fixtures. Connected providers, PostgreSQL, hosted CI and road accuracy remain untested.
+The production server was exercised separately in Chromium at 320, 375, 390, 768 and 1280 px and WebKit at 390 px. Full selection changes ran on desktop. Mobile checks covered calculation, both hill directions, depletion, station filtering and fleet layout. These runs used offline fixtures. The [main workflow](https://github.com/Rohit7606/Voltaic/actions/runs/51550309221) also passed on Node 24 at a7b0774. Connected providers, PostgreSQL and road accuracy remain untested.
 
 ## Artwork
+
+The README uses [Electric Lime](assets/electric-lime.webp), the supplied 2048 × 768 artwork encoded losslessly. The drawing script regenerates the two earlier alternatives and leaves this banner unchanged.
 
 Run `npm ci` in web first. From the repository root install the optional drawing tools with `npm install --prefix docs --no-save --package-lock=false fontkit@2.0.4 wawoff2@2.0.1`. Run `node docs/artwork.cjs` to regenerate outlined Outfit badges, diagrams, [automotive banner](assets/performance.webp) and [journey alternative](assets/intelligence.webp). The generator runs the TypeScript planner on saved roads. Electric Performance combines an [unbranded concept image](source/performance.png) with outlined Outfit text. Journey Intelligence plots the saved route on the same relief layer as the dashboard.
 

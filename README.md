@@ -1,93 +1,110 @@
-[![Voltaic EV journey planner. A graphite electric car outlined in lime above a glowing route.](docs/assets/performance.webp)](docs/assets/performance.webp)
+[![Voltaic EV journey planner. A white car follows a winding black highway around a lightning bolt on electric lime.](docs/assets/electric-lime.webp)](docs/assets/electric-lime.webp)
 
 # Voltaic
 
-**Estimate how much charge an electric car will have when it arrives.** Voltaic turns a route, a vehicle and a starting battery level into an elevation profile, an energy estimate and a charging plan.
+**Can you reach your destination with the charge you have?**
 
-[![Next.js](docs/assets/next.svg)](web/src/app) [![Mapbox](docs/assets/map.svg)](web/src/lib/external-apis/mapbox.ts) [![Vitest](docs/assets/vitest.svg)](web/src/integration) [![TypeScript](docs/assets/ts.svg)](web/src/lib/journey.ts) [![PostgreSQL](docs/assets/pg.svg)](web/src/db/schema.ts)
+Voltaic is a physics-based EV journey planner. It estimates how much energy your car will use along a route, shows where battery charge will run low and recommends charging stops. Before counting a recharge, it checks whether the car can reach the station by road.
 
-[Try it locally](#run-locally) · [Walkthrough](#walkthrough) · [Energy model](#energy-model) · [Charging](#charging-decisions) · [Architecture](#architecture) · [Tests](#verification)
+[![TypeScript](docs/assets/ts.svg)](web/src/lib/journey.ts) [![PostgreSQL](docs/assets/pg.svg)](web/src/db/schema.ts) [![Next.js](docs/assets/next.svg)](web/src/app) [![Mapbox](docs/assets/map.svg)](web/src/lib/external-apis/mapbox.ts) [![Vitest](docs/assets/vitest.svg)](web/src/integration)
 
-## Plan a journey
+[Run locally](#run-locally) · [Features](#key-features) · [Walkthrough](#walkthrough) · [Energy model](#energy-model) · [Charging](#charging-decisions) · [Architecture](#system-architecture) · [Tests](#testing)
 
-### Chennai to Bengaluru
+## Plan your journey
 
-Start the Hyundai Ioniq 5 at 80%. The planner follows the road through Vellore and Krishnagiri and suggests a full recharge at Vaniyambadi.
+Choose a vehicle, set the starting charge and calculate a route. On this Chennai–Bengaluru trip, compare elevation with battery level and see how a stop changes the arrival estimate.
 
-[![Chennai to Bengaluru dashboard showing the route, a stop at 204.7 km and 65.2% estimated arrival charge](docs/assets/bengaluru.webp)](docs/assets/bengaluru.webp)
+[![Journey planner with vehicle controls, a mapped charging stop and a battery trace rising at Vaniyambadi](docs/assets/bengaluru.webp)](docs/assets/bengaluru.webp)
 
-The five sample journeys use saved road geometry, terrain and four Zeon listings. Station access is assumed and availability is unknown. [Explore the data and assumptions](docs/regional.md).
+## Why distance alone falls short
+
+An advertised range is hard to translate into a decision at the wheel. Two roads of equal length can demand different amounts of energy. A heavier car needs more energy to climb, and a descent can return only part of it. If the battery runs out before the summit, the descent comes too late.
+
+Voltaic follows the road in driving order. The lowest charge along the way tells you whether to look for an earlier stop, even when the arrival estimate looks comfortable.
+
+## Key features
+
+| Capability | What you can do |
+| --- | --- |
+| Journey planning | Set the route and starting charge, then compare vehicles with different masses, usable capacities and efficiencies. |
+| Energy simulation | Follow the effects of air resistance, tyres, road grade, temperature and regenerative braking along each leg. |
+| Station discovery | Filter stations by power and check the listed connectors. |
+| Charging recommendations | See where a stop could help, how much energy it adds and how far the detour takes you. |
+| Manual rerouting | Choose a different station and recalculate the route and battery profile. |
+| Battery and terrain charts | Hover over the chart to compare elevation and remaining charge at the same distance. |
+| Feasibility checks | Distinguish a low reserve from an empty battery and locate the point where the car runs out of charge. |
+| Sample mode | Explore five Tamil Nadu journeys with saved roads, terrain and station listings without provider credentials. |
 
 ## Walkthrough
 
-### Change the stop, then change the road
+Watch the planner suggest a stop, move it earlier, then switch roads and vehicles to see when a journey becomes infeasible.
 
-Watch a manual stop change the battery trace, compare the two directions through the Nilgiris and see where a smaller battery runs out.
+[![Recorded session comparing automatic and manual stops, hill routes and a journey that ends at zero charge](docs/assets/walkthrough.gif)](docs/assets/walkthrough.gif)
 
-[![Recorded local session moving from the Chennai routes to Ooty and back, then testing a Nexon.ev](docs/assets/walkthrough.gif)](docs/assets/walkthrough.gif)
+[View the result as a still image](docs/assets/bengaluru.webp)
 
-[Open the still result](docs/assets/bengaluru.webp) · [Inspect the route selection code](web/src/lib/regional.ts)
+## Feature gallery
 
 <details>
-<summary><strong>Compare charging options and range</strong></summary>
+<summary><strong>Find a charger and compare stops</strong></summary>
 
-### Chennai to Tiruchirappalli
+### Charging-station discovery
 
-The planner passes the first listed site and selects Mundiyampakkam at 157.6 km. The battery trace rises from 49.4% to full.
+Filter by power and inspect connector types. The Tamil Nadu sample links to four Zeon listings so you can check each site with the operator.
 
-[![Tiruchirappalli route showing Tindivanam and the selected 80 kW charger at Mundiyampakkam](docs/assets/trichy.webp)](docs/assets/trichy.webp)
+[![Four Zeon locations with CCS2 connectors, operator links and power ratings from 24 to 120 kW](docs/assets/stations.webp)](docs/assets/stations.webp)
 
-### Check the station listings
+### Automatic charging recommendations
 
-Compare the connector and listed power at four Zeon sites. Open the operator listing to check the location before planning a stop.
+On the Chennai–Tiruchirappalli route, the planner passes the first listed station and recommends a later stop at Mundiyampakkam.
 
-[![Station directory showing four CCS2 listings from 24 to 120 kW and unknown availability](docs/assets/stations.webp)](docs/assets/stations.webp)
+[![Two stations on the route with Mundiyampakkam selected and a vertical recharge on the chart](docs/assets/trichy.webp)](docs/assets/trichy.webp)
 
-### Choose an earlier stop in Vellore
+### Manual charging stops
 
-On the Bengaluru journey, choose the 24 kW Vellore site manually. The car travels farther after charging and arrives with an estimated 53.4%.
+Choose an earlier stop in Vellore. The car now has farther to travel after charging, which lowers the estimated arrival charge.
 
-[![Recalculated route with a manual stop at Grand Continent Premiere Hotel at 135.9 km](docs/assets/manual.webp)](docs/assets/manual.webp)
-
-### Find the limit of a smaller battery
-
-Switch to the Tata Nexon.ev Long Range at 80%. The model reaches zero before Vaniyambadi, the only listed site on this route above 50 kW.
-
-[![Nexon.ev battery trace ending at 193.4 km on the Bengaluru route](docs/assets/depleted.webp)](docs/assets/depleted.webp)
+[![Recalculated route through the selected Vellore hotel charger with a lower arrival estimate](docs/assets/manual.webp)](docs/assets/manual.webp)
 
 </details>
 
 <details>
-<summary><strong>Compare the climb to Ooty with the return trip</strong></summary>
+<summary><strong>Explore terrain, energy recovery and range</strong></summary>
 
-### Coimbatore to Ooty
+### Energy use on a climb
 
-The road climbs from 432 to 2,237 metres. The Ioniq 5 draws 24.1 kWh over 101.4 km and reaches Ooty at 45.6%.
+Compare the rising elevation profile with the falling battery line to see where the climb from Coimbatore to Ooty demands the most energy.
 
-[![Nilgiris relief map and rising elevation profile alongside a falling battery trace](docs/assets/uphill.webp)](docs/assets/uphill.webp)
+[![Nilgiris route and elevation profile climbing from 432 to 2,237 metres as battery charge falls](docs/assets/uphill.webp)](docs/assets/uphill.webp)
 
-### Ooty to Coimbatore
+### Regenerative braking
 
-The separately routed return covers 95.3 km. Regenerative braking returns 3.36 kWh across downhill intervals, leaving 5.13 kWh of net battery demand.
+Trace the return to Coimbatore. On steep descents the battery gains charge, even though the car uses energy over the trip as a whole.
 
-[![Descent from Ooty with falling elevation and battery recovery on steep sections](docs/assets/downhill.webp)](docs/assets/downhill.webp)
+[![Separately routed descent from Ooty with sections of rising battery charge as elevation drops](docs/assets/downhill.webp)](docs/assets/downhill.webp)
+
+### Route feasibility
+
+Switch to a smaller battery on the Bengaluru route. The trace ends before the car reaches the charger in Vaniyambadi.
+
+[![Nexon.ev out-of-range warning and battery trace ending at zero before Vaniyambadi](docs/assets/depleted.webp)](docs/assets/depleted.webp)
 
 </details>
 
 <details>
-<summary><strong>See the original trip planner</strong></summary>
+<summary><strong>Original planner screenshots</strong></summary>
 
-### Chennai to Kanyakumari
+### Inspecting a station on the map
 
-This earlier interface shows a Mapbox route across southern India. The station popup, displayed price and online indicator belong to that version.
+The original Chennai–Kanyakumari map showed station details directly on the route. The price and online indicator belong to that earlier interface.
 
 [![Earlier Chennai to Kanyakumari map with a selected charger near Madurai and original Mapbox attribution](https://github.com/user-attachments/assets/37915a12-9345-4c6d-84c0-543150eed889)](https://github.com/user-attachments/assets/37915a12-9345-4c6d-84c0-543150eed889)
 
 Map © [Mapbox](https://www.mapbox.com/about/maps/) © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
 
-### Chennai to Ooty in the original planner
+### Comparing terrain and battery charge
 
-The original Ioniq 5 chart paired elevation with charge through Krishnagiri and Ooty. Its percentage indicators belong to that interface and do not measure prediction accuracy.
+This early chart paired the climb towards Ooty with charging events. Its percentage indicators were interface elements and did not measure prediction accuracy.
 
 [![Original lime-framed Hyundai Ioniq 5 trip chart with a rising terrain profile and two charging jumps](https://github.com/user-attachments/assets/fc936e48-cc11-42b3-a2e1-fbf7bda0bafa)](https://github.com/user-attachments/assets/fc936e48-cc11-42b3-a2e1-fbf7bda0bafa)
 
@@ -95,94 +112,92 @@ The original Ioniq 5 chart paired elevation with charge through Krishnagiri and 
 
 </details>
 
-## Why terrain matters
-
-Two roads of equal length can demand different amounts of energy. A climb costs energy immediately. A later descent can return part of that energy, provided the car gets there first and the battery has room.
-
-Voltaic follows the route in order. It shows the lowest charge as well as the arrival estimate, so a high battery level after a stop cannot hide a difficult first leg.
-
-- **Configure the car.** Each model supplies mass, usable capacity, drag, frontal area, tyre resistance and efficiency values.
-- **Read the road.** Compare elevation in metres and battery percentage against the same distance axis. Hover over the chart for individual samples.
-- **Test a stop.** Choose a listed station or let the planner suggest one. Review the estimated charge on arrival and the energy added.
-
 ## Energy model
 
-At a steady speed, the motor needs to overcome air drag, rolling resistance and the effect of gravity along the road. On a steep descent, gravity can supply more energy than the car needs to maintain speed. The motor can then recover some of the surplus. Heating and cooling still draw energy.
+The [physics engine](web/src/lib/physics/engine.ts) estimates the work needed to overcome aerodynamic drag, rolling resistance and gravity on each stretch of road. Drivetrain losses increase the energy drawn from the battery. On a steep descent, regenerative braking recovers part of the surplus energy, up to the battery’s usable capacity. Heating or cooling can still draw power.
 
-[![Three consecutive segments showing traction, opposing drag and rolling resistance, vertical weight, motor braking and battery energy](docs/assets/physics.svg)](docs/assets/physics.svg)
+[![Consecutive level, uphill and downhill segments showing force directions, auxiliary demand and battery charge](docs/assets/physics.svg)](docs/assets/physics.svg)
 
-[Static force diagram](docs/assets/forces.svg) · [Equations and independent checks](docs/model.md) · [Engine source](web/src/lib/physics/engine.ts)
+[Static force diagram](docs/assets/forces.svg) · [Equations and worked calculations](docs/model.md#independent-arithmetic)
 
-### One kilometre on level ground
-
-The diagram carries charge forward through three consecutive segments at 32 °C. For a separate check at 80 km/h and 25 °C, the same 1,400 kg reference car faces about 229.57 N of drag and 137.34 N of rolling resistance. Multiply the combined force by 1,000 m to get 366,914 joules of wheel work. Divide by 3,600,000 to convert to kWh, then by 0.90 for drivetrain efficiency. The battery supplies **0.11325 kWh**, about 0.40 percentage points of its 28.5 kWh usable capacity.
+**One level kilometre.** At 80 km/h and 25 °C, the reference car needs about 0.102 kWh at the wheels. With a 90% efficient drivetrain, the battery supplies **0.113 kWh**. The illustration uses 32 °C and carries the remaining charge from each stage into the next.
 
 ## Charging decisions
 
-The planner samples each driving leg every five kilometres and includes the final fraction. If charge drops below a 25% planning reserve, it looks for stations rated at least 50 kW within ten kilometres of the route. Connected searches require operational records. The offline simulation assumes the listed sites are accessible.
+1. **Detect low charge.** The planner checks for charge below the 25% reserve. Reaching zero ends the battery trace.
+2. **Rank nearby stations.** Automatic candidates must be ahead, rated at least 50 kW and within 10 km of the route. The score favours sites near the reserve crossing and penalises distance off the road.
+3. **Check the detour.** The planner routes through a candidate and simulates the drive again. A station only adds energy if the vehicle reaches it with charge remaining.
 
-It ranks candidates by distance from the reserve crossing and their offset from the road. It then requests a route through a candidate and simulates the drive again. A station across a river might look close on the map and still require an impractical detour.
+The [bounded greedy search](web/src/lib/journey.ts) accepts a useful stop and repeats as needed. It stops when the route clears the reserve check or no candidate works, with a limit of ten trials and five total stops. This limits routing requests but can miss a better sequence.
 
-This **bounded greedy search** tries at most ten detours and allows up to five stops including manual choices. It can miss a better sequence. A low reserve triggers a search, while reaching zero ends the simulation.
+### What a detour changes
 
-### The Vaniyambadi detour
+An Ioniq 5 starting at 80% would reach Bengaluru with 5.2% remaining. The Vaniyambadi detour adds 11.3 km. A full recharge there raises the estimated arrival charge to 65.2%.
 
-Without charging, the Ioniq 5 would arrive at 5.2%. Rerouting adds 11.3 km, but a full recharge lifts the estimated arrival charge to 65.2%.
+[![Road geometry and battery trace showing 37.8% charge before the stop and 65.2% at the destination](docs/assets/trace.svg)](docs/assets/trace.svg)
 
-[![Bengaluru road geometry and elevation below a battery trace falling to 37.8% before a 43.5 kWh recharge](docs/assets/trace.svg)](docs/assets/trace.svg)
+## System architecture
 
-The car starts with 56 kWh, takes on 43.51 kWh and uses 53.87 kWh net of regeneration. That leaves 45.64 kWh of its 70 kWh usable capacity. [Follow the calculation](web/src/lib/journey.ts).
+The browser sends the journey settings to a [server action](web/src/actions/route/calculateRoute.ts). It resolves the vehicle and route, samples terrain and takes a temperature reading, then runs the battery simulation. A charging decision can send the route back for recalculation. Both sample and connected modes use the same engine.
 
-## Architecture
+[![Seven stages from journey inputs to results, with a bounded rerouting loop and supporting providers on the right](docs/assets/architecture.svg)](docs/assets/architecture.svg)
 
-[![Journey form to server action, driving legs, terrain and weather, physics, station lookup, rerouting and the displayed battery trace](docs/assets/architecture.svg)](docs/assets/architecture.svg)
+## Technology stack
 
-Next.js and React handle the planner. TanStack Query manages requests, Zod checks inputs and Recharts plots the results. In connected mode, Mapbox provides location search in India, driving directions and map tiles. Open-Meteo supplies heights and OpenWeather supplies a temperature sample. Drizzle reads vehicles, stations and cached elevations from PostgreSQL.
+| Responsibility | Technology |
+| --- | --- |
+| Interface | Next.js App Router, React, TypeScript and Tailwind CSS |
+| Requests and validation | TanStack Query and Zod |
+| Maps and routing | Mapbox GL JS, Geocoding and Directions, with saved OSRM routes for samples |
+| Energy calculations | TypeScript physics engine and segment-by-segment battery simulation |
+| Terrain and weather | Open-Meteo elevation and OpenWeather temperature in connected mode |
+| Storage | PostgreSQL and Drizzle ORM |
+| Interactive charts | Recharts |
+| Tests and CI | Vitest and GitHub Actions |
 
 ## Run locally
 
-Use Node.js 24 and npm. This revision starts with the Tamil Nadu journeys and needs no credentials.
+Use Node.js 24, npm 11 and Git. Clone the repository with `git clone https://github.com/Rohit7606/Voltaic.git`, then start the web app.
 
 ```sh
-cd web
+cd Voltaic/web
 npm ci
 npm run dev
 ```
 
-Open [localhost:3000](http://localhost:3000) and calculate **Chennai → Bengaluru** with the **Hyundai Ioniq 5** at **80%**. Switch to **Chennai → Vellore** for a shorter drive. The model estimates 51.7% on arrival without a stop.
+Open [localhost:3000](http://localhost:3000) and select **Calculate route**. A clean checkout starts in sample mode. Change the starting charge or choose another journey to compare results.
 
-### Connected mode and deployment
+**Connected mode** supports location search in India and provider-backed routes. Configure a PostgreSQL database, vehicle and station records, a Mapbox token and an optional OpenWeather key using the [setup guide](docs/guide.md#connected-mode).
 
-For provider-backed routes, configure the [environment](docs/guide.md#connected-mode) and supply an active vehicle catalog. For a Node deployment, use `web` as the application root, run `npm ci` and `npm run build`, then serve with `npm start`. Set public map configuration before building. Keep database credentials and weather keys on the server.
+**Deployment** requires a Node.js host with `web` as the application root. Install dependencies, set public map configuration before `npm run build`, then run `npm start`. Keep database and weather credentials on the server.
 
-## Verification
+## Testing
 
-Run these commands from `web`. The [CI workflow](.github/workflows/checks.yml) uses sample mode.
+| Check | Result |
+| --- | --- |
+| Physics and geometry | 18 unit tests passed |
+| Journey planning, regional data and provider responses | 22 integration tests passed |
+| TypeScript, ESLint and production build | Passed in [GitHub Actions](https://github.com/Rohit7606/Voltaic/actions/runs/51550309221) |
 
-```sh
-npm run typecheck
-npm run lint
-npm test
-npm run build
-```
+[Reproduce the checks](docs/guide.md#verification) · [View the workflow](.github/workflows/checks.yml)
 
-The [unit tests](web/src/lib/physics/__tests__) check forces, work and geometry. [Integration tests](web/src/integration) exercise battery limits, route recalculation, unreachable stations and provider responses with local fixtures.
+## Limitations
 
-## Reading the estimates
-
-- The model assumes 80 km/h, one temperature and a full recharge at each reached stop. Driving time excludes charging and queues.
-- Short hills can disappear between samples. Traffic, acceleration, wind, battery ageing and charging curves are outside this model.
-- Check the map, connector compatibility, site access and current availability before travel. The estimates have no measured on-road accuracy rating. The separate fleet dashboard uses simulated data.
+- The model uses a steady 80 km/h, one temperature and a full recharge at each stop. Driving time excludes charging and queues.
+- Five-kilometre samples can miss short hills. Traffic, wind and battery ageing are outside the model. On-road accuracy remains unmeasured.
+- Sample journeys assume station access. Check current availability and connector compatibility with the operator before travelling.
 
 ## Sustainability & Social Impact
 
 <table>
-<tr><td width="64"><img src="docs/assets/energy.svg" width="54" alt="Sun and electric bolt"></td><td><strong><a href="https://sdgs.un.org/goals/goal7">SDG 7 — Affordable and Clean Energy</a></strong><br>Comparing battery demand with charging locations helps drivers explore where electricity is needed along a journey.</td></tr>
-<tr><td width="64"><img src="docs/assets/climate.svg" width="54" alt="Earth inside a climate action eye"></td><td><strong><a href="https://sdgs.un.org/goals/goal13">SDG 13 — Climate Action</a></strong><br>Changing terrain and vehicle assumptions makes the energy demands of electric travel easier to explain. Energy savings and emissions reductions have not been measured.</td></tr>
+<tr><td width="64"><img src="docs/assets/energy.svg" width="54" alt="Sun and electric bolt"></td><td><strong><a href="https://sdgs.un.org/goals/goal7">SDG 7 — Affordable and Clean Energy</a></strong><br>Comparing battery demand with charging locations shows where drivers may need access to electricity.</td></tr>
+<tr><td width="64"><img src="docs/assets/climate.svg" width="54" alt="Earth inside a climate action eye"></td><td><strong><a href="https://sdgs.un.org/goals/goal13">SDG 13 — Climate Action</a></strong><br>Exploring how terrain and vehicle choice affect energy use can inform EV trip planning. Emissions reductions have not been measured.</td></tr>
 </table>
 
-## Further reading
+## Documentation and contributors
 
-Map and road credits include © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), OSRM, Natural Earth and Mapzen terrain. [Sources and licences](docs/regional.md).
+[Setup and testing](docs/guide.md) · [Energy and routing algorithms](docs/model.md) · [Regional data and map credits](docs/regional.md)
 
-[Architecture, configuration and verification](docs/guide.md) · [Model and algorithms](docs/model.md) · [Project history and licensing](docs/guide.md#project-history)
+Roads © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) via OSRM. Terrain and boundaries use Mapzen and Natural Earth.
+
+[Rohit A](https://github.com/Rohit7606) developed the [Next.js planner and TypeScript physics engine](https://github.com/Rohit7606/Voltaic/commit/40a8fa9) as an independent project. He traces the idea back to an earlier Streamlit prototype from his Edunet internship.
