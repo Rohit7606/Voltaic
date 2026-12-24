@@ -9,10 +9,10 @@ async function frame(name, i) {
     b = 48,
     W = w + 2 * m,
     H = h + 2 * m + b;
-  const color = ['#c8fa04', '#cbd5ce', '#b8ff37', '#5cdfbf', '#e4f0a9', '#baff09'][i];
+  const color = ['#d2ff00', '#cdff00', '#b9c1b5', '#d2ff00', '#d4d4d4', '#d2ff00', '#cccccc', '#d2ff00'][i];
   const svg = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}">
  <defs>
- <linearGradient id="d" x1="0" y1="0" x2="1" y2=".6"><stop stop-color="#7a9190"/><stop offset=".4" stop-color="#e9edeb"/><stop offset=".82" stop-color="#798782"/><stop offset="1" stop-color="#171d20"/></linearGradient>
+ <linearGradient id="d" x1="0" y1="0" x2="1" y2=".6"><stop stop-color="#868686"/><stop offset=".4" stop-color="#e9edeb"/><stop offset=".82" stop-color="#767676"/><stop offset="1" stop-color="#151515"/></linearGradient>
  <radialGradient id="g" cx=".1" cy=".88" r=".77"><stop stop-color="${color}"/><stop offset=".36" stop-color="${color}" stop-opacity=".96"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></radialGradient>
  <radialGradient id="a" cx=".68" cy=".04" r=".56"><stop stop-color="${color}"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></radialGradient>
  </defs>
@@ -55,6 +55,14 @@ async function frame(name, i) {
     .toFile(__dirname + '/assets/' + name + '.webp');
 }
 (async () => {
-  for (const [i, name] of ['pass', 'setup', 'manual', 'missing', 'depleted', 'stations'].entries())
+  for (const [i, name] of [
+    'bengaluru',
+    'trichy',
+    'manual',
+    'uphill',
+    'downhill',
+    'depleted',
+    'stations',
+  ].entries())
     await frame(name, i);
 })();

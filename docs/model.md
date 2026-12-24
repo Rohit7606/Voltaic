@@ -37,14 +37,14 @@ The [reference tests](../web/src/lib/physics/__tests__/reference.test.ts) compar
 
 ## Geometry and state
 
-1. Read the first Mapbox driving route. Concatenate ordered step coordinates within each leg. Compute cumulative Haversine length with Earth radius 6,371 km and clamp the inverse sine input. Normalize the cumulative scale to each leg's reported distance.
+1. Read the first Mapbox driving route in connected mode. Offline, use the [saved OSRM legs](regional.md). Concatenate ordered step coordinates within each leg. Compute cumulative Haversine length with Earth radius 6,371 km and clamp the inverse sine input. Normalize the cumulative scale to each leg's reported distance.
 2. Interpolate longitude and latitude at each 5,000 m boundary, ending at the waypoint or destination. A 12 km leg produces 5, 5 and 2 km. Use the shared boundary once for height sampling. Repeated vertices add zero length. Reject degenerate legs, lengths below 1 m and absolute grade above 100%.
 3. Start at usable kWh × initial percentage / 100. Clamp stored energy after each segment to [0, usable]. Count the actual change in storage as drive energy. Excess regeneration is lost. At depletion interpolate the distance and elevation using available charge divided by segment demand. No later downhill credit or stop is counted. Zero at the destination is conservatively treated as depleted.
 4. At each reached station, record arrival charge and add only the difference to full. Plot both samples at the same distance. Ending energy equals starting energy plus plug energy minus net drive energy. A low reserve warning can coexist with a feasible trip.
 
 ## Station search
 
-The [corridor query](../web/src/actions/charging/findChargersOnRoute.ts) first restricts operational rows to a latitude/longitude envelope. For each candidate, project onto short route edges in a local plane and check the nearest gap using Haversine distance. The local approximation targets Indian roads. It does not handle antimeridian crossings or complex loops reliably.
+Offline, candidates come from the selected corridor’s saved listings. The planner assumes access solely for simulation. In connected mode the [corridor query](../web/src/actions/charging/findChargersOnRoute.ts) first restricts operational rows to a latitude/longitude envelope. For each candidate, project onto short route edges in a local plane and check the nearest gap using Haversine distance. The local approximation targets Indian roads. It does not handle antimeridian crossings or complex loops reliably.
 
 A first crossing **below** 25% triggers a search, including on the final leg. A reached manual stop resets the search for the following leg. For an automatic candidate require at least 50 kW, at most 10 km gap and a projection more than 100 m ahead of the leg start, before depletion and more than 100 m short of the leg end. Skip tried IDs and sites within 100 m of selected stops.
 

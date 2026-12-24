@@ -7,19 +7,24 @@ fs.mkdirSync(dest, { recursive: true });
 require.extensions['.ts'] = (m, f) =>
   m._compile(
     ts.transpileModule(fs.readFileSync(f, 'utf8'), {
-      compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+      compilerOptions: {
+        esModuleInterop: true,
+        target: ts.ScriptTarget.ES2022,
+        module: ts.ModuleKind.CommonJS,
+      },
     }).outputText,
     f,
   );
 const { plan } = require('../web/src/lib/journey.ts');
 const { PhysicsEngine } = require('../web/src/lib/physics/engine.ts');
-const { models, sampleServices, sampleCoords } = require('../web/src/lib/sample.ts');
-const ink = '#0c1111',
-  panel = '#171e1e',
+const { models } = require('../web/src/lib/sample.ts');
+const regional = require('../web/src/lib/regional.ts');
+const ink = '#000000',
+  panel = '#151515',
   lime = '#d2ff00',
-  snow = '#f7fcfa',
+  snow = '#ffffff',
   teal = '#70e8ce',
-  gray = '#b0bfbe',
+  gray = '#bdbdbd',
   amber = '#ffbe61';
 const group = (transform, body) => '<g transform="' + transform + '">' + body + '</g>';
 const place = (x, y, k, s) => group('translate(' + x + ' ' + y + ') scale(' + k + ')', s);
@@ -108,7 +113,6 @@ async function generate() {
     grad('metal', ['#f7fff7', '#b3c6c0', '#798787', '#354444', '#172324', '#657476']) +
     grad('glass', ['#5d7774', '#112321', '#091011']) +
     grad('rim', ['#e9eeed', '#475251', '#c3cfcc']) +
-    grad('haze', ['#20302c', '#0b1111']) +
     '</defs>';
   const save = (name, title, w, h, body, defs = '') =>
     fs.writeFileSync(
@@ -170,64 +174,108 @@ async function generate() {
     rect(307, 129, 33, 5, ink, 2) +
     rect(457, 128, 35, 5, ink, 2) +
     [173, 800].map((x) => dot(x, 209, 96, '#070a0a') + place(x, 209, 1, carWheel)).join('');
-  const t = await plan(models[0], 80, sampleServices('Highland pass'));
+  const t = await plan(regional.models[4], 80, regional.regionalServices(regional.roads[1]));
+  const coast = await plan(regional.models[4], 80, regional.regionalServices(regional.roads[0]));
   const fmt = (n) => n.toFixed(1);
-  const route = (w, h) =>
-    sampleCoords
+  const sharp = require('../web/node_modules/sharp');
+  const raster = async (name, base, art) => {
+    const overlay = Buffer.from(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="675" viewBox="0 0 1800 675">' +
+        art +
+        '</svg>',
+    );
+    await base
+      .composite([{ input: overlay }])
+      .webp({ quality: 97, smartSubsample: true })
+      .toFile(dest + name + '.webp');
+  };
+  const mast = bolt(106, 144, 1.65, lime) + text(151, 154, 'EV JOURNEY PLANNER', 27, gray, 600);
+  await raster(
+    'performance',
+    sharp(__dirname + '/source/performance.png').resize(1800, 675),
+    mast +
+      text(71, 335, 'Voltaic', 174, snow, 700) +
+      text(86, 425, 'Know your range.', 56, lime, 500) +
+      text(86, 496, 'Plan your journey.', 56, snow, 500),
+  );
+  const line = (data, xy) =>
+    data.route.coordinates
       .map(
         ([x, y], i) =>
           (i ? 'L' : 'M') +
-          (((x - 77) * w) / 0.893312126).toFixed(2) +
-          ' ' +
-          (h - ((y - 12) * h) / 0.4773541).toFixed(2),
+          xy(x, y)
+            .map((n) => n.toFixed(1))
+            .join(' '),
       )
       .join('');
-  const contours = rep(32, (i) =>
-    path(
-      'M' +
-        (700 - i * 15) +
-        ' 720Q' +
-        (1260 - i * 17) +
-        ' ' +
-        (680 - i * 9) +
-        ' ' +
-        (1260 - i * 12) +
-        ' ' +
-        (306 - i * 12) +
-        'T1920 ' +
-        (-44 - i * 9),
-      '#273732',
-      1.5,
-    ),
-  );
-  const brand = bolt(123, 134, 2, lime) + text(179, 145, 'EV JOURNEY PLANNER', 32, gray, 600);
-  save(
-    'automotive',
-    'Voltaic. EV journey planner',
-    1800,
-    675,
-    rect(0, 0, 1800, 675, 'url(#haze)') +
-      contours +
-      brand +
-      text(84, 321, 'Voltaic', 184, snow, 700) +
-      text(100, 411, 'Energy use and charging stops', 39, lime, 500) +
-      path('M104 538H423', gray, 2) +
-      rep(17, (i) => rect(105 + i * 19, 523, 2, 15, gray)) +
-      text(104, 584, 'PHYSICS-BASED ESTIMATES', 24, gray, 600) +
-      place(
-        998,
-        64,
+  const pin = (x, y) => dot(x, y, 15, ink) + dot(x, y, 10, lime) + dot(x, y, 5, ink);
+  const mapXY = (x, y) => [886 + (x - 74) * 100, (14.2 - y) * 101.875];
+  const roadPath = line(coast, mapXY);
+  const [startX, startY] = mapXY(...coast.route.coordinates[0]);
+  const [endX, endY] = mapXY(...coast.route.coordinates.at(-1));
+  const plug = coast.visits[0];
+  const [sx, sy] = mapXY(plug.station.longitude, plug.station.latitude);
+  const map = await sharp(__dirname + '/../web/public/south-india.webp')
+    .resize(800, 815)
+    .extract({ left: 0, top: 82, width: 800, height: 675 })
+    .png()
+    .toBuffer();
+  const plate = await sharp({ create: { width: 1800, height: 675, channels: 3, background: '#000' } })
+    .composite([{ input: map, left: 886, top: 0 }])
+    .png()
+    .toBuffer();
+  const faded =
+    '<defs><linearGradient id="fade"><stop stop-color="black"/><stop offset=".19" stop-color="black" stop-opacity="0"/><stop offset=".8" stop-color="black" stop-opacity="0"/><stop offset="1" stop-color="black"/></linearGradient></defs>';
+  await raster(
+    'intelligence',
+    sharp(plate),
+    faded +
+      rect(886, 0, 800, 675, 'url(#fade)') +
+      bolt(101, 112, 1.55, lime) +
+      text(145, 122, 'TAMIL NADU   /   JOURNEY INTELLIGENCE', 27, gray, 600) +
+      text(67, 289, 'Voltaic', 172, snow, 700) +
+      text(84, 382, 'Chennai to Tiruchirappalli', 55, snow, 500) +
+      path('M85 438H755', '#343434', 2) +
+      text(85, 513, fmt(coast.distanceKm) + ' km', 51, lime, 600) +
+      text(85, 557, 'Via Mundiyampakkam', 28, gray) +
+      text(510, 513, fmt(coast.finalSoC) + '%', 51, lime, 600) +
+      text(510, 557, 'Modelled arrival', 28, gray) +
+      text(84, 628, 'Ioniq 5   /   80% start   /   One simulated full recharge', 25, gray) +
+      '<g opacity=".17">' +
+      path(roadPath, lime, 22) +
+      '</g>' +
+      path(roadPath, lime, 5) +
+      pin(startX, startY) +
+      pin(endX, endY) +
+      dot(sx, sy, 22, lime) +
+      bolt(sx, sy, 0.9, ink) +
+      text(startX + 21, startY + 8, 'Chennai', 30, snow, 600) +
+      path('M' + (sx + 25) + ' ' + sy + 'l22 39H' + (sx + 60), gray, 2) +
+      text(sx + 70, sy + 47, 'Zeon', 26, lime, 600) +
+      text(endX + 20, endY + 30, 'Tiruchirappalli', 29, snow, 600) +
+      text(1157, 409, 'TAMIL NADU', 24, gray, 500) +
+      [
+        [76.695, 11.4102, 'Ooty'],
+        [76.9558, 11.0168, 'Coimbatore'],
+        [77.5946, 12.9716, 'Bengaluru'],
+        [79.1325, 12.9165, 'Vellore'],
+      ]
+        .map(([x, y, label]) => {
+          const [a, b] = mapXY(x, y);
+          return dot(a, b, 5, snow) + text(a - 12, b + 8, label, 23, snow, 500, 1);
+        })
+        .join('') +
+      text(
+        1750,
+        647,
+        '© OpenStreetMap contributors · OSRM · Natural Earth · Mapzen / USGS',
+        20,
+        gray,
+        500,
         1,
-        path(route(628, 171), lime, 5) +
-          dot(0, 171, 10, lime) +
-          dot(628, 0, 32, lime) +
-          bolt(628, 0, 1.2, ink),
-      ) +
-      path('M615 572H1800', '#344540', 2) +
-      '<ellipse cx="1216" cy="577" rx="549" ry="23" fill="#050908"/>' +
-      place(691, 264, 1.05, car),
-    paint,
+      ),
   );
+
   function graph(x, y, w, h) {
     const points = (f) =>
       t.segmentData
@@ -240,9 +288,9 @@ async function generate() {
         )
         .join('');
     return (
-      rep(5, (i) => path('M' + x + ' ' + (y - (h * i) / 4) + 'h' + w, '#3c4d48', 1.5)) +
+      rep(5, (i) => path('M' + x + ' ' + (y - (h * i) / 4) + 'h' + w, '#373737', 1.5)) +
       path(
-        points((v) => v.elev / 1200) + 'v' + (t.segmentData.at(-1).elev * h) / 1200 + 'H' + x + 'Z',
+        points((v) => v.elev / 1000) + 'v' + (t.segmentData.at(-1).elev * h) / 1000 + 'H' + x + 'Z',
         teal,
         2,
         '#214a43',
@@ -256,33 +304,6 @@ async function generate() {
       dot(x + w, y - (h * t.finalSoC) / 100, 9, lime)
     );
   }
-  const stop = t.visits[0];
-  save(
-    'journey-banner',
-    'Voltaic. A journey across Highland pass',
-    1800,
-    675,
-    rect(0, 0, 1800, 675, '#e6eeeb') +
-      rect(618, 0, 1182, 675, ink) +
-      bolt(104, 110, 1.7, ink) +
-      text(151, 121, 'EV JOURNEY PLANNER', 29, ink, 600) +
-      text(69, 292, 'Voltaic', 148, ink, 700) +
-      text(81, 384, 'How much charge', 50, ink, 500) +
-      text(81, 443, 'will you arrive with?', 50, ink, 500) +
-      place(75, 506, 0.4, car) +
-      text(701, 104, 'Highland pass', 50) +
-      text(701, 151, '120 km   /   Compact EV   /   Synthetic route', 31, gray) +
-      graph(702, 521, 1000, 288) +
-      text(702, 212, '80% start', 26, lime) +
-      text(1466, 204, '95 km', 26, lime, 500, 1) +
-      bolt(1494, 195, 1, lime) +
-      text(1703, 219, fmt(t.finalSoC) + '% arrival', 26, lime, 500, 1) +
-      text(702, 592, 'Elevation', 30, teal) +
-      text(878, 592, 'Battery', 30, lime) +
-      text(1702, 592, fmt(stop.added) + ' kWh added at Lake Crossing', 28, snow, 500, 1),
-    paint,
-  );
-
   // Arrow directions use road-local coordinates. Gravity stays vertical in the world frame.
   function arrow(x, y, dx, dy, c) {
     const d = Math.hypot(dx, dy);
@@ -297,7 +318,7 @@ async function generate() {
     return (
       rect(0, 0, 1500, 830, ink) +
       text(46, 72, 'What moves the car?', 48) +
-      text(1452, 68, 'Compact EV   /   80 km/h   /   32 °C', 27, gray, 500, 1) +
+      text(1452, 68, '28.5 kWh example   /   80 km/h   /   32 °C', 27, gray, 500, 1) +
       [0, 0.05, -0.05]
         .map((grade, i) => {
           const s = engine.segment({ grade, distance: 1000, speed: 80, temperature: 32 });
@@ -336,13 +357,13 @@ async function generate() {
               text(26, 101, i === 2 ? 'Motor braking' : 'Forward traction', 24, i === 2 ? teal : lime) +
               group(
                 'rotate(' + angle + ' 233 268)',
-                path('M18 268H448', '#6c7c76', 4) +
+                path('M18 268H448', '#808080', 4) +
                   '<g>' +
                   move +
-                  place(cx - 129, 190, 0.26, car) +
+                  place(cx - 129, 191.3, 0.26, car) +
                   arrow(cx, 159, i === 2 ? -124 : 124, 0, i === 2 ? teal : lime) +
-                  arrow(cx - 34, 211, -123, 0, amber) +
-                  arrow(cx - 85, 259, -74, 0, amber) +
+                  arrow(cx - 72, 197, -96, 0, amber) +
+                  arrow(cx - 85, 266, -74, 0, amber) +
                   group(
                     'rotate(' + -angle + ' ' + cx + ' 228)',
                     arrow(cx, 228, 0, 103, snow) + text(cx + 15, 325, 'mg', 22),
@@ -351,14 +372,14 @@ async function generate() {
               ) +
               text(25, 372, 'Drag + rolling', 24, amber) +
               text(440, 372, 'Gravity', 24, snow, 500, 1) +
-              path('M25 392H440', '#40504a') +
+              path('M25 392H440', '#404040') +
               text(25, 432, i === 2 ? 'Recovered' : 'Drive', 25, gray) +
               text(440, 432, (i === 2 ? s.recovered : s.drive).toFixed(4) + ' kWh', 25, snow, 500, 1) +
               text(25, 473, 'Auxiliary', 25, gray) +
               text(440, 473, s.auxiliary.toFixed(4) + ' kWh', 25, snow, 500, 1) +
               text(25, 521, 'Battery draw', 25, accent) +
               text(440, 521, s.net.toFixed(4) + ' kWh', 25, accent, 600, 1) +
-              rect(25, 557, 260, 22, '#394644', 6) +
+              rect(25, 557, 260, 22, '#363636', 6) +
               '<g>' +
               pulse +
               rect(25, 557, (260 * soc) / 100, 22, accent, 6) +
@@ -370,7 +391,7 @@ async function generate() {
       text(
         46,
         790,
-        'Start at 80%. Each stage covers 1 km horizontally. Arrows show direction only. Negative draw adds charge.',
+        'Start at 80%. Carry charge through three 1 km horizontal runs. Arrows show direction only. Negative draw adds charge.',
         26,
         gray,
       )
@@ -385,67 +406,70 @@ async function generate() {
       illustration(m),
       paint,
     );
-  const chartX = 144,
-    chartW = 1188,
-    chartY = 782,
-    chartH = 304;
-  const at = (km) => chartX + (chartW * km) / 120;
+  // The x-axis always represents the actual driven distance. The two charge samples share one x.
+  const chartX = 132,
+    chartY = 788,
+    chartW = 1225,
+    chartH = 296;
+  const at = (km) => chartX + (chartW * km) / t.distanceKm;
+  const stop = t.visits[0];
+  const xy = (x, y) => [138 + (x - 77.59) * 445, 138 + (13.09 - y) * 453];
+  const tripPath = line(t, xy);
+  const [x1, y1] = xy(...t.route.coordinates[0]),
+    [x2, y2] = xy(...t.route.coordinates.at(-1));
+  const [x3, y3] = xy(stop.station.longitude, stop.station.latitude);
   save(
     'trace',
-    'Synthetic Highland pass, terrain and battery from the planner',
+    'Chennai to Bengaluru through Vaniyambadi. Ioniq 5 battery and sampled terrain.',
     1500,
-    930,
-    rect(0, 0, 1500, 930, ink) +
-      text(61, 80, 'Highland pass', 52) +
-      text(1438, 76, '120 km   /   28.5 kWh usable   /   32 °C', 29, gray, 500, 1) +
-      rect(54, 125, 1392, 273, panel, 26) +
-      place(156, 169, 1, path(route(1140, 180), lime, 6)) +
-      text(113, 315, 'Vale', 27) +
-      dot(156, 349, 11, lime) +
-      dot(1296, 169, 11, lime) +
-      text(1344, 217, 'Summit Park', 26, snow, 500, 1) +
-      [6, 11, 19]
-        .map((i, k) => {
-          const [x, y] = sampleCoords[i],
-            px = 156 + ((x - 77) * 1140) / 0.893312126,
-            py = 349 - ((y - 12) * 180) / 0.4773541;
-          return (
-            dot(px, py, 23, k === 2 ? lime : '#596965') +
-            bolt(px, py, 1, ink) +
-            text(
-              px,
-              py + (k === 2 ? 61 : -43),
-              ['30 km', '55 km', 'Lake Crossing   /   95 km'][k],
-              25,
-              k === 2 ? lime : gray,
-              500,
-              0.5,
-            )
-          );
-        })
-        .join('') +
-      text(64, 447, 'Battery (%)', 24, lime) +
-      text(1432, 447, 'Elevation (m)', 24, teal, 500, 1) +
+    992,
+    rect(0, 0, 1500, 992, ink) +
+      text(52, 68, 'Chennai to Bengaluru', 47, snow, 600) +
+      text(1448, 65, 'Ioniq 5   /   70 kWh usable   /   32 °C scenario', 26, gray, 500, 1) +
+      rect(44, 96, 1412, 338, panel, 20) +
+      path(tripPath, '#292929', 19) +
+      path(tripPath, lime, 5) +
+      pin(x1, y1) +
+      pin(x2, y2) +
+      dot(x3, y3, 25, lime) +
+      bolt(x3, y3, 1, ink) +
+      text(x1 + 22, y1 + 65, 'Chennai', 26, snow, 600, 1) +
+      text(x2 + 28, y2 + 9, 'Bengaluru', 26, snow, 600) +
+      text(x3 + 42, y3 + 64, 'Vaniyambadi', 27, lime, 600) +
+      text(x3 + 42, y3 + 101, fmt(stop.km) + ' km', 24, gray) +
+      text(1409, 410, 'Road geometry © OpenStreetMap contributors · OSRM', 18, gray, 500, 1) +
+      text(52, 473, 'Battery (%)', 24, lime) +
+      text(1448, 473, 'Elevation (m)', 24, teal, 500, 1) +
       graph(chartX, chartY, chartW, chartH) +
       rep(
         5,
         (i) =>
-          text(117, chartY - i * 76 + 8, String(i * 25), 23, lime, 500, 1) +
-          text(1358, chartY - i * 76 + 8, String(i * 300), 23, teal),
+          text(109, chartY - i * 74 + 7, String(i * 25), 23, lime, 500, 1) +
+          text(1380, chartY - i * 74 + 7, String(i * 250), 23, teal),
       ) +
-      [0, 30, 60, 95, 120].map((n) => text(at(n), 827, n + ' km', 24, gray, 500, 0.5)).join('') +
-      text(64, 893, 'Start 80%', 30) +
+      [0, 100, stop.km, 300, t.distanceKm]
+        .map((n) => text(at(n), 835, (Number.isInteger(n) ? n : fmt(n)) + ' km', 23, gray, 500, 0.5))
+        .join('') +
+      text(54, 902, 'Start 80%', 30) +
       text(
-        740,
-        893,
-        'Charge at ' + fmt(stop.soc) + '%   /   +' + fmt(stop.added) + ' kWh   /   Leave at 100%',
+        746,
+        902,
+        'Reach ' + fmt(stop.soc) + '%   /   Add ' + fmt(stop.added) + ' kWh   /   Leave at 100%',
         29,
         lime,
         500,
         0.5,
       ) +
-      text(1436, 893, 'Arrive ' + fmt(t.finalSoC) + '%', 30, snow, 500, 1),
+      text(1446, 902, 'Arrive ' + fmt(t.finalSoC) + '%', 30, snow, 500, 1) +
+      text(
+        54,
+        959,
+        'Modelled full recharge · Station access assumed · Terrain from Mapzen / USGS',
+        24,
+        gray,
+      ),
   );
+
   // System boundary and explicit inputs
   const icons = [
     'M2 2H30V23H2ZM9 30H23M16 24V29',
@@ -456,62 +480,88 @@ async function generate() {
     'M3 6C3 -1 29 -1 29 6S3 13 3 6V26C3 33 29 33 29 26V6M3 16C3 22 29 22 29 16',
     'M1 29H21M4 28V1H18V28M8 6H14V13H8ZM18 15Q24 15 24 22T30 22V9L26 5',
   ];
-  function node(x, y, w, a, b, k, c = lime) {
-    return place(
-      x,
-      y,
+  const stages = [
+    ['Journey configuration', 'Vehicle, starting charge and endpoints', 0],
+    ['Route planning', 'Resolve places and fetch driving legs', 4],
+    ['Route preparation', '5 km samples, final interval and terrain', 1],
+    ['Physics engine', 'Drag, rolling, slope, auxiliaries and recovery', 2],
+    ['Battery simulation', 'Apply energy, cap recovery and stop at zero', 3],
+    ['Charging decision', 'Below reserve? Test a reachable detour.', 6],
+    ['Journey output', 'Map, stops, battery trace or depletion point', 0],
+  ];
+  const side = (i, a, b, icon) =>
+    place(
+      973,
+      114 + 132 * i,
       1,
-      rect(0, 0, w, 121, panel, 18) +
-        place(24, 23, 1, path(icons[k], c, 2.8)) +
-        text(76, 47, a, 30, c, 600) +
-        text(24, 93, b, 24, gray),
+      rect(0, 0, 485, 104, '#101010', 14) +
+        place(20, 18, 0.85, path(icons[icon], '#c9c9c9', 2.5)) +
+        text(64, 40, a, 26, snow, 600) +
+        text(20, 80, b, 22, gray),
     );
-  }
+  const dashed = (i) =>
+    '<path d="M965 ' +
+    (166 + i * 132) +
+    'H878" stroke="#989898" stroke-width="2" stroke-dasharray="6 7"/>' +
+    solid('M868 ' + (166 + i * 132) + 'l15 -6v12Z', gray);
   save(
     'architecture',
-    'Planner inputs, integration boundaries and journey results',
+    'Seven stages in the Voltaic planner with a single bounded reroute path',
     1500,
-    890,
-    rect(0, 0, 1500, 890, ink) +
-      text(58, 72, 'From a route request to a battery trace', 48) +
-      text(60, 154, 'BROWSER', 24, gray) +
-      text(548, 154, 'NEXT.JS SERVER', 24, gray) +
-      text(1037, 154, 'PROVIDER INPUTS', 24, teal) +
-      node(56, 190, 399, 'Journey form', 'Vehicle, charge and locations', 0) +
-      node(546, 190, 400, 'Route action', 'Validate and resolve stops', 4) +
-      node(1036, 190, 410, 'Mapbox', 'Place search and driving legs', 4, teal) +
-      node(1036, 385, 410, 'Terrain and weather', 'Open-Meteo and OpenWeather', 1, teal) +
-      node(546, 385, 400, 'Physics engine', 'Sample grade and net energy', 2) +
-      node(546, 580, 400, 'Battery simulation', 'Check reserve and retry stops', 6) +
-      node(1036, 580, 410, 'PostgreSQL', 'Vehicles, stations and heights', 5, amber) +
-      node(56, 580, 399, 'Journey display', 'Map or schematic and charts', 3) +
-      arrow(460, 250, 77, 0, gray) +
-      arrow(1030, 250, -76, 0, teal) +
-      arrow(1030, 445, -76, 0, teal) +
-      arrow(1030, 640, -76, 0, amber) +
-      arrow(539, 640, -76, 0, lime) +
-      arrow(746, 317, 0, 59, lime) +
-      arrow(746, 512, 0, 59, lime) +
-      path('M615 580V548H496V348H612', lime, 4) +
-      arrow(612, 348, 0, -32, lime) +
-      text(448, 442, 'Retry', 24, lime, 500, 1) +
-      text(58, 771, 'Configured mode', 26, teal) +
-      text(
-        296,
-        771,
-        'Mapbox also supplies the browser map. Drizzle reads the catalog and optional elevation cache.',
-        25,
-        gray,
+    1120,
+    rect(0, 0, 1500, 1120, ink) +
+      text(44, 66, 'How Voltaic plans a journey', 46, snow, 600) +
+      text(981, 63, 'CONNECTED INPUTS', 23, gray, 600) +
+      stages
+        .map(([a, b, k], i) => {
+          const y = 114 + i * 132;
+          return (
+            place(
+              209,
+              y,
+              1,
+              rect(0, 0, 651, 104, panel, 16) +
+                text(20, 59, '0' + (i + 1), 34, lime, 600) +
+                place(86, 34, 1.05, path(icons[k], lime, 2.6)) +
+                text(142, 40, a, 29, snow, 600) +
+                text(142, 79, b, 23, gray),
+            ) +
+            (i < 6 ? arrow(535, y + 106, 0, 24, lime) : '') +
+            (i === 0 || i === 6 ? text(190, y + 58, 'BROWSER', 21, gray, 600, 1) : '')
+          );
+        })
+        .join('') +
+      side(0, 'Vehicle catalog', 'PostgreSQL via Drizzle', 5) +
+      dashed(0) +
+      side(1, 'Mapbox', 'Geocoding, directions and map tiles', 4) +
+      dashed(1) +
+      side(2, 'Open-Meteo and OpenWeather', 'Heights, cache and temperature', 1) +
+      dashed(2) +
+      side(5, 'Station catalog', 'PostgreSQL coordinates and power', 6) +
+      dashed(5) +
+      path('M207 826H53V298H172', lime, 5) +
+      arrow(171, 298, 33, 0, lime) +
+      group(
+        'translate(99 737) rotate(-90)',
+        text(0, 0, 'RETRY   /   5 stops, 10 trials max', 24, lime, 600),
       ) +
-      text(58, 826, 'Sample mode', 26, lime) +
+      group('translate(164 712) rotate(-90)', text(0, 0, 'SERVER   /   STAGES 02–06', 21, gray, 600)) +
+      rect(973, 513, 485, 224, '#161616', 15) +
+      text(997, 556, 'LOCAL SAMPLE MODE', 23, lime, 600) +
+      text(997, 599, 'Saved OSRM routes, terrain and', 24) +
+      text(997, 633, 'Zeon listings replace network inputs.', 24) +
+      text(997, 685, 'The same engine runs offline.', 23, gray) +
+      text(984, 948, 'Missing weather or heights?', 25, snow, 600) +
+      text(984, 985, 'Show the 25 °C or flat assumption.', 23, gray) +
       text(
-        296,
-        826,
-        'Local roads, weather, vehicles and stations enter the same simulation without provider calls.',
-        25,
+        48,
+        1071,
+        'No road data ends the request. Depletion ends the trace. Only reached stops add energy.',
+        26,
         gray,
       ),
   );
+
   const badges = [
     ['next', 'Next.js', 0],
     ['ts', 'TypeScript', 3],
@@ -526,7 +576,7 @@ async function generate() {
       label,
       width,
       30,
-      rect(0, 0, width, 30, '#17201f', 7) +
+      rect(0, 0, width, 30, '#161616', 7) +
         place(10, 7, 0.5, path(icons[i], lime, 3.2)) +
         text(33, 19.8, label, 13.5, snow, 600),
     );

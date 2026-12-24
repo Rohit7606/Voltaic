@@ -2,7 +2,7 @@
 
 ## Sample mode
 
-Follow the [quick start](../README.md#run-locally). Use Node 24 with npm 11 and the committed web lockfile. A checkout with neither a database URL nor a Mapbox token selects sample mode automatically. Set `VOLTAIC_DEMO=true` in `web/.env.local` to force this mode. Restart after changing configuration. The four roads and two vehicles are defined in [sample.ts](../web/src/lib/sample.ts).
+Follow the [quick start](../README.md#run-locally). Use Node 24 with npm 11 and the committed web lockfile. A checkout with neither a database URL nor a Mapbox token selects sample mode automatically. Set `VOLTAIC_DEMO=true` in `web/.env.local` to force this mode. Restart after changing configuration. The [regional adapter](../web/src/lib/regional.ts) supplies five journeys, five vehicles and four station listings. See [road and terrain sources](regional.md). Fictional roads remain in the test fixtures.
 
 The planner works at `/` and `/plan`. The station list is at `/chargers`. The separate `/dashboard` randomizes fleet examples on refresh. It does not supply planner inputs. Settings is a placeholder. There is no account system or saved-trip service in this revision.
 
@@ -33,26 +33,27 @@ Load active rows in vehicle_models with UUID, model, make, name, year, capacitie
 
 From web run `npm ci`, `npm run typecheck`, `npm run lint`, `npm run test:unit`, `npm run test:integration`, and `npm run build`. Use `npm start` to inspect the production build. The combined `npm test` runs both suites. The [workflow](../.github/workflows/checks.yml) uses local fixtures without secrets.
 
-Local Windows run on 24 December 2026, Node 24.22.3 and npm 11.6.2, engineering revision b3c2080. All 18 unit and 14 integration cases passed with no skips. This includes three mocked HTTP cases. TypeScript, lint and production build passed. npm warned about deprecated esbuild-kit transitive dependencies.
+On 24 December 2026 the Windows run at e4af866 used Node 24.22.3 and npm 11.6.2 with the existing install from b3c2080. TypeScript, lint and the production build passed. All 18 unit and 22 integration cases passed, including three HTTP simulations and eight [regional checks](../web/src/integration/regional.test.ts).
 
 | Manual browser scenario | Expected sample result |
 | --- | --- |
-| Compact EV, 80%, Highland pass | Lake Crossing at 95 km, 86.8% arrival |
-| Select Ridge Station manually | 55 km stop and 79.2% arrival |
-| Switch to Level road with Compact EV at 80% | No stop, 27.3% arrival |
-| Unserved pass at 40% | Depletion at 63.9 km |
-| Missing inputs | Flat terrain and 25 °C warning |
-| Station filter at 120 kW | Empty result |
+| Ioniq 5, 80%, Chennai to Bengaluru | Vaniyambadi at 204.7 km, 65.2% arrival |
+| Select Vellore manually on the same road | 135.9 km stop, 53.4% arrival |
+| Chennai to Vellore | No stop, 51.7% arrival |
+| Chennai to Tiruchirappalli | Mundiyampakkam, 65.9% arrival |
+| Coimbatore to Ooty, then restart at 80% for the return | 45.6% uphill, 72.7% downhill |
+| Nexon.ev Long Range, 80%, Chennai to Bengaluru | Depletion at 193.4 km |
+| Station filter at 150 kW | Empty result |
 
-The production server was exercised separately in Chromium at 320, 375, 390, 768 and 1280 px and WebKit at 390 px. Full selection changes ran on desktop. Mobile checks covered calculation, depletion, missing inputs, station filtering and fleet layout. No live provider, PostgreSQL, hosted CI or road trial is implied by these results.
+The production server was exercised separately in Chromium at 320, 375, 390, 768 and 1280 px and WebKit at 390 px. Full selection changes ran on desktop. Mobile checks covered calculation, both hill directions, depletion, station filtering and fleet layout. These runs used offline fixtures. Connected providers, PostgreSQL, hosted CI and road accuracy remain untested.
 
 ## Artwork
 
-Run `npm ci` in web first. From the repository root install the optional drawing tools with `npm install --prefix docs --no-save --package-lock=false fontkit@2.0.4 wawoff2@2.0.1`. Run `node docs/artwork.cjs` to regenerate outlined Outfit badges, diagrams, [automotive banner](assets/automotive.svg) and [journey alternative](assets/journey-banner.svg). The generator imports the TypeScript engine and synthetic road directly.
+Run `npm ci` in web first. From the repository root install the optional drawing tools with `npm install --prefix docs --no-save --package-lock=false fontkit@2.0.4 wawoff2@2.0.1`. Run `node docs/artwork.cjs` to regenerate outlined Outfit badges, diagrams, [automotive banner](assets/performance.webp) and [journey alternative](assets/intelligence.webp). The generator runs the TypeScript planner on saved roads. Electric Performance combines an [unbranded concept image](source/performance.png) with outlined Outfit text. Journey Intelligence plots the saved route on the same relief layer as the dashboard.
 
 To repeat browser checks, install Playwright separately with `npm install --prefix docs --no-save --package-lock=false playwright` and `npx --prefix docs playwright install chromium webkit`. Start the sample production build from web with `npm start -- -H 127.0.0.1 -p 47907`. From the project root run [the browser checks](capture.cjs) with `node docs/capture.cjs`. They restrict browser requests to the loopback origin, write PNGs and a WebM under docs/captures and check for overflow and console issues. Use an isolated sample server. The browser request restriction does not control server-side requests.
 
-To reframe captures use `node docs/frame.cjs path-to-captures`. Supply full-page 1920 px wide PNGs named pass, setup, manual, missing, depleted and stations. The reference browser viewport was 1280 × 960 at 1.5 device scale. The walkthrough is a muted browser recording slowed for readability. Its [static result](assets/pass.webp) and the [static force sequence](assets/forces.svg) work without animation.
+To reframe captures use `node docs/frame.cjs path-to-captures`. Supply full-page 1920 px wide PNGs named bengaluru, trichy, manual, uphill, downhill, depleted and stations. The reference browser viewport was 1280 × 960 at 1.5 device scale. The walkthrough is a muted browser recording slowed for readability. Its [static result](assets/bengaluru.webp) and the [static force sequence](assets/forces.svg) work without animation.
 
 ## Project history
 

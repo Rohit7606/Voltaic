@@ -1,4 +1,4 @@
-[![Voltaic EV journey planner. A silver electric car beneath a route to a charging station.](docs/assets/automotive.svg)](docs/assets/automotive.svg)
+[![Voltaic EV journey planner. A graphite electric car outlined in lime above a glowing route.](docs/assets/performance.webp)](docs/assets/performance.webp)
 
 # Voltaic
 
@@ -10,34 +10,74 @@
 
 ## Plan a journey
 
-### Cross a mountain pass
+### Chennai to Bengaluru
 
-Follow a 120 km road from Vale to Summit Park. The uphill section uses extra energy, and the charging stop appears as a vertical jump in the battery trace.
+Start the Hyundai Ioniq 5 at 80%. The planner follows the road through Vellore and Krishnagiri and suggests a full recharge at Vaniyambadi.
 
-[![Compact EV starting at 80%, stopping at Lake Crossing and arriving with 86.8% estimated charge](docs/assets/pass.webp)](docs/assets/pass.webp)
+[![Chennai to Bengaluru dashboard showing the route, a stop at 204.7 km and 65.2% estimated arrival charge](docs/assets/bengaluru.webp)](docs/assets/bengaluru.webp)
 
-The local sample uses synthetic terrain, weather, vehicles and charging stations. The planner runs the same battery calculations in both sample and connected modes.
+The five sample journeys use saved road geometry, terrain and four Zeon listings. Station access is assumed and availability is unknown. [Explore the data and assumptions](docs/regional.md).
 
 ## Walkthrough
 
-### Compare stops and terrain
+### Change the stop, then change the road
 
-Watch the planner calculate the pass, switch to a manually selected stop, compare a level road and flag a trip that runs out of charge.
+Watch a manual stop change the battery trace, compare the two directions through the Nilgiris and see where a smaller battery runs out.
 
-[![Recorded planner session changing the stop, vehicle, road and starting charge](docs/assets/walkthrough.gif)](docs/assets/walkthrough.gif)
+[![Recorded local session moving from the Chennai routes to Ooty and back, then testing a Nexon.ev](docs/assets/walkthrough.gif)](docs/assets/walkthrough.gif)
 
-[Open the still result](docs/assets/pass.webp) · [Inspect the sample inputs](web/src/lib/sample.ts)
+[Open the still result](docs/assets/bengaluru.webp) · [Inspect the route selection code](web/src/lib/regional.ts)
 
 <details>
-<summary><strong>Configure a vehicle and choose a route</strong></summary>
+<summary><strong>Compare charging options and range</strong></summary>
 
-### Set the starting battery
+### Chennai to Tiruchirappalli
 
-Choose a vehicle to see its usable battery capacity and mass. Set the initial charge, then select a sample road.
+The planner passes the first listed site and selects Mundiyampakkam at 157.6 km. The battery trace rises from 49.4% to full.
 
-[![Vehicle selector, 28.5 kWh usable battery, charge slider and synthetic Highland pass](docs/assets/setup.webp)](docs/assets/setup.webp)
+[![Tiruchirappalli route showing Tindivanam and the selected 80 kW charger at Mundiyampakkam](docs/assets/trichy.webp)](docs/assets/trichy.webp)
 
-### Explore the map
+### Check the station listings
+
+Compare the connector and listed power at four Zeon sites. Open the operator listing to check the location before planning a stop.
+
+[![Station directory showing four CCS2 listings from 24 to 120 kW and unknown availability](docs/assets/stations.webp)](docs/assets/stations.webp)
+
+### Choose an earlier stop in Vellore
+
+On the Bengaluru journey, choose the 24 kW Vellore site manually. The car travels farther after charging and arrives with an estimated 53.4%.
+
+[![Recalculated route with a manual stop at Grand Continent Premiere Hotel at 135.9 km](docs/assets/manual.webp)](docs/assets/manual.webp)
+
+### Find the limit of a smaller battery
+
+Switch to the Tata Nexon.ev Long Range at 80%. The model reaches zero before Vaniyambadi, the only listed site on this route above 50 kW.
+
+[![Nexon.ev battery trace ending at 193.4 km on the Bengaluru route](docs/assets/depleted.webp)](docs/assets/depleted.webp)
+
+</details>
+
+<details>
+<summary><strong>Compare the climb to Ooty with the return trip</strong></summary>
+
+### Coimbatore to Ooty
+
+The road climbs from 432 to 2,237 metres. The Ioniq 5 draws 24.1 kWh over 101.4 km and reaches Ooty at 45.6%.
+
+[![Nilgiris relief map and rising elevation profile alongside a falling battery trace](docs/assets/uphill.webp)](docs/assets/uphill.webp)
+
+### Ooty to Coimbatore
+
+The separately routed return covers 95.3 km. Regenerative braking returns 3.36 kWh across downhill intervals, leaving 5.13 kWh of net battery demand.
+
+[![Descent from Ooty with falling elevation and battery recovery on steep sections](docs/assets/downhill.webp)](docs/assets/downhill.webp)
+
+</details>
+
+<details>
+<summary><strong>See the original trip planner</strong></summary>
+
+### Chennai to Kanyakumari
 
 This earlier interface shows a Mapbox route across southern India. The station popup, displayed price and online indicator belong to that version.
 
@@ -45,39 +85,13 @@ This earlier interface shows a Mapbox route across southern India. The station p
 
 Map © [Mapbox](https://www.mapbox.com/about/maps/) © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
 
-</details>
+### Chennai to Ooty in the original planner
 
-<details>
-<summary><strong>Find a station and change the charging plan</strong></summary>
+The original Ioniq 5 chart paired elevation with charge through Krishnagiri and Ooty. Its percentage indicators belong to that interface and do not measure prediction accuracy.
 
-### Compare station power
+[![Original lime-framed Hyundai Ioniq 5 trip chart with a rising terrain profile and two charging jumps](https://github.com/user-attachments/assets/fc936e48-cc11-42b3-a2e1-fbf7bda0bafa)](https://github.com/user-attachments/assets/fc936e48-cc11-42b3-a2e1-fbf7bda0bafa)
 
-Filter the station list by power and check the listed connectors. Sample distances mark positions along the road.
-
-[![Three synthetic CCS2 stations at the 30, 55 and 95 kilometre markers](docs/assets/stations.webp)](docs/assets/stations.webp)
-
-### Charge earlier
-
-Select Ridge Station at kilometre 55. The longer drive after this stop leaves an estimated 79.2% at the destination.
-
-[![Manual stop at Ridge Station with a battery jump at 55 km and a recalculated arrival estimate](docs/assets/manual.webp)](docs/assets/manual.webp)
-
-</details>
-
-<details>
-<summary><strong>Read a warning or an incomplete journey</strong></summary>
-
-### Identify missing inputs
-
-When weather and elevation are unavailable, the result names the substitute assumptions. Here the chart shows level terrain at 25 °C.
-
-[![Missing inputs warning above a flat terrain trace and a charging intervention](docs/assets/missing.webp)](docs/assets/missing.webp)
-
-### Locate battery depletion
-
-Start the unserved pass at 40%. The chart stops near kilometre 64, where the model runs out of usable energy.
-
-[![Out of range result showing 63.9 km travelled and zero remaining charge](docs/assets/depleted.webp)](docs/assets/depleted.webp)
+[Browse the original project screenshots](https://github.com/Rohit7606/Voltaic/blob/2610b00/README.md)
 
 </details>
 
@@ -101,23 +115,23 @@ At a steady speed, the motor needs to overcome air drag, rolling resistance and 
 
 ### One kilometre on level ground
 
-At 80 km/h and 25 °C, the 1,400 kg Compact EV faces about 229.57 N of drag and 137.34 N of rolling resistance. Multiply the combined force by 1,000 m to get 366,914 joules of wheel work. Divide by 3,600,000 to convert to kWh, then by 0.90 for drivetrain efficiency. The battery supplies **0.11325 kWh**, about 0.40 percentage points of its 28.5 kWh usable capacity.
+The diagram carries charge forward through three consecutive segments at 32 °C. For a separate check at 80 km/h and 25 °C, the same 1,400 kg reference car faces about 229.57 N of drag and 137.34 N of rolling resistance. Multiply the combined force by 1,000 m to get 366,914 joules of wheel work. Divide by 3,600,000 to convert to kWh, then by 0.90 for drivetrain efficiency. The battery supplies **0.11325 kWh**, about 0.40 percentage points of its 28.5 kWh usable capacity.
 
 ## Charging decisions
 
-The planner samples each driving leg every five kilometres and includes the final fraction. If charge drops below a 25% planning reserve, it looks for operational stations rated at least 50 kW within ten kilometres of the route.
+The planner samples each driving leg every five kilometres and includes the final fraction. If charge drops below a 25% planning reserve, it looks for stations rated at least 50 kW within ten kilometres of the route. Connected searches require operational records. The offline simulation assumes the listed sites are accessible.
 
 It ranks candidates by distance from the reserve crossing and their offset from the road. It then requests a route through a candidate and simulates the drive again. A station across a river might look close on the map and still require an impractical detour.
 
 This **bounded greedy search** tries at most ten detours and allows up to five stops including manual choices. It can miss a better sequence. A low reserve triggers a search, while reaching zero ends the simulation.
 
-### Highland pass from start to finish
+### The Vaniyambadi detour
 
-The Compact EV starts with 22.8 kWh. It reaches Lake Crossing at 37.2%, adds 17.89 kWh and finishes with an estimated 86.8%. Without that stop it would finish at 24.0%, just below reserve.
+Without charging, the Ioniq 5 would arrive at 5.2%. Rerouting adds 11.3 km, but a full recharge lifts the estimated arrival charge to 65.2%.
 
-[![Synthetic 120 km route with elevation, 80% starting battery, recharge at 95 km and 86.8% arrival](docs/assets/trace.svg)](docs/assets/trace.svg)
+[![Bengaluru road geometry and elevation below a battery trace falling to 37.8% before a 43.5 kWh recharge](docs/assets/trace.svg)](docs/assets/trace.svg)
 
-The full journey uses 15.95 kWh net of regeneration. The charging energy is counted separately. [See the simulation and candidate selection](web/src/lib/journey.ts).
+The car starts with 56 kWh, takes on 43.51 kWh and uses 53.87 kWh net of regeneration. That leaves 45.64 kWh of its 70 kWh usable capacity. [Follow the calculation](web/src/lib/journey.ts).
 
 ## Architecture
 
@@ -127,16 +141,15 @@ Next.js and React handle the planner. TanStack Query manages requests, Zod check
 
 ## Run locally
 
-Use Node.js 24 and npm. A fresh checkout starts with the sample roads and needs no credentials.
+Use Node.js 24 and npm. This revision starts with the Tamil Nadu journeys and needs no credentials.
 
 ```sh
-git clone https://github.com/Rohit7606/Voltaic.git
-cd Voltaic/web
+cd web
 npm ci
 npm run dev
 ```
 
-Open [localhost:3000](http://localhost:3000), select **Compact EV**, leave the starting charge at **80%** and calculate **Highland pass**. Try **Level road** next. The arrival estimate changes to 27.3% without a charging stop.
+Open [localhost:3000](http://localhost:3000) and calculate **Chennai → Bengaluru** with the **Hyundai Ioniq 5** at **80%**. Switch to **Chennai → Vellore** for a shorter drive. The model estimates 51.7% on arrival without a stop.
 
 ### Connected mode and deployment
 
@@ -169,5 +182,7 @@ The [unit tests](web/src/lib/physics/__tests__) check forces, work and geometry.
 </table>
 
 ## Further reading
+
+Map and road credits include © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), OSRM, Natural Earth and Mapzen terrain. [Sources and licences](docs/regional.md).
 
 [Architecture, configuration and verification](docs/guide.md) · [Model and algorithms](docs/model.md) · [Project history and licensing](docs/guide.md#project-history)
