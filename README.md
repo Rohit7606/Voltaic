@@ -2,13 +2,11 @@
 
 # Voltaic
 
-**Can you reach your destination with the charge you have?**
-
-Voltaic is a physics-based EV journey planner. It estimates how much energy your car will use along a route, shows where battery charge will run low and recommends charging stops. Before counting a recharge, it checks whether the car can reach the station by road.
+Voltaic estimates where your EV will run low on charge. Compare routes, see how hills affect the battery and choose a charging stop. The planner checks whether the car can reach each station by road.
 
 [![TypeScript](docs/assets/ts.svg)](web/src/lib/journey.ts) [![PostgreSQL](docs/assets/pg.svg)](web/src/db/schema.ts) [![Next.js](docs/assets/next.svg)](web/src/app) [![Mapbox](docs/assets/map.svg)](web/src/lib/external-apis/mapbox.ts) [![Vitest](docs/assets/vitest.svg)](web/src/integration)
 
-[Run locally](#run-locally) · [Features](#key-features) · [Walkthrough](#walkthrough) · [Energy model](#energy-model) · [Charging](#charging-decisions) · [Architecture](#system-architecture) · [Tests](#testing)
+[Run locally](#run-locally)
 
 ## Plan your journey
 
@@ -24,24 +22,22 @@ Voltaic follows the road in driving order. The lowest charge along the way tells
 
 ## Key features
 
-| Capability | What you can do |
+| Feature | Description |
 | --- | --- |
-| Journey planning | Set the route and starting charge, then compare vehicles with different masses, usable capacities and efficiencies. |
-| Energy simulation | Follow the effects of air resistance, tyres, road grade, temperature and regenerative braking along each leg. |
-| Station discovery | Filter stations by power and check the listed connectors. |
-| Charging recommendations | See where a stop could help, how much energy it adds and how far the detour takes you. |
-| Manual rerouting | Choose a different station and recalculate the route and battery profile. |
-| Battery and terrain charts | Hover over the chart to compare elevation and remaining charge at the same distance. |
-| Feasibility checks | Distinguish a low reserve from an empty battery and locate the point where the car runs out of charge. |
-| Sample mode | Explore five Tamil Nadu journeys with saved roads, terrain and station listings without provider credentials. |
+| Trip setup | Set a route and starting charge. Compare vehicle mass, usable capacity and efficiency. |
+| Energy use | Trace the effects of drag, tyres, slope, temperature and regenerative braking. |
+| Station search | Filter stations by charging power and check the connectors on offer. |
+| Stop options | Compare the charge a stop adds with the distance it adds to the drive. |
+| Rerouting | Pick another station and recalculate the route and battery profile. |
+| Route charts | Hover to compare elevation and remaining charge at the same point on the road. |
+| Range check | Distinguish low reserves from an empty battery and locate where charge runs out. |
+| Sample mode | Try five Tamil Nadu trips with saved routes, terrain and stations without provider credentials. |
 
 ## Walkthrough
 
 Watch the planner suggest a stop, move it earlier, then switch roads and vehicles to see when a journey becomes infeasible.
 
-[![Recorded session comparing automatic and manual stops, hill routes and a journey that ends at zero charge](docs/assets/walkthrough.gif)](docs/assets/walkthrough.gif)
-
-[View the result as a still image](docs/assets/bengaluru.webp)
+[![Recorded session comparing automatic and manual stops, hill routes and a journey that ends at zero charge](docs/assets/walkthrough.gif)](docs/assets/bengaluru.webp)
 
 ## Feature gallery
 
@@ -92,33 +88,29 @@ Switch to a smaller battery on the Bengaluru route. The trace ends before the ca
 </details>
 
 <details>
-<summary><strong>Original planner screenshots</strong></summary>
+<summary><strong>Map and battery chart examples</strong></summary>
 
 ### Inspecting a station on the map
 
-The original Chennai–Kanyakumari map showed station details directly on the route. The price and online indicator belong to that earlier interface.
+This Chennai–Kanyakumari example shows a charger near Madurai. The displayed price and online status are illustrative. Check both with the operator.
 
-[![Earlier Chennai to Kanyakumari map with a selected charger near Madurai and original Mapbox attribution](https://github.com/user-attachments/assets/37915a12-9345-4c6d-84c0-543150eed889)](https://github.com/user-attachments/assets/37915a12-9345-4c6d-84c0-543150eed889)
+[![Chennai to Kanyakumari map with a selected charger near Madurai and original Mapbox attribution](docs/assets/station-map.png)](docs/assets/station-map.png)
 
 Map © [Mapbox](https://www.mapbox.com/about/maps/) © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
 
 ### Comparing terrain and battery charge
 
-This early chart paired the climb towards Ooty with charging events. Its percentage indicators were interface elements and did not measure prediction accuracy.
+Two charging stops lift the battery trace on the Chennai–Ooty route. The “94% trust” label is illustrative. On-road prediction accuracy is unmeasured.
 
-[![Original lime-framed Hyundai Ioniq 5 trip chart with a rising terrain profile and two charging jumps](https://github.com/user-attachments/assets/fc936e48-cc11-42b3-a2e1-fbf7bda0bafa)](https://github.com/user-attachments/assets/fc936e48-cc11-42b3-a2e1-fbf7bda0bafa)
-
-[Browse the original project screenshots](https://github.com/Rohit7606/Voltaic/blob/2610b00/README.md)
+[![Lime-framed Hyundai Ioniq 5 trip chart with a rising terrain profile and two charging jumps](docs/assets/battery-chart.png)](docs/assets/battery-chart.png)
 
 </details>
 
 ## Energy model
 
-The [physics engine](web/src/lib/physics/engine.ts) estimates the work needed to overcome aerodynamic drag, rolling resistance and gravity on each stretch of road. Drivetrain losses increase the energy drawn from the battery. On a steep descent, regenerative braking recovers part of the surplus energy, up to the battery’s usable capacity. Heating or cooling can still draw power.
+The physics engine estimates the work needed to overcome aerodynamic drag, rolling resistance and gravity on each stretch of road. Drivetrain losses increase the energy drawn from the battery. On a steep descent, regenerative braking recovers part of the surplus energy, up to the battery’s usable capacity. Heating or cooling can still draw power.
 
-[![Consecutive level, uphill and downhill segments showing force directions, auxiliary demand and battery charge](docs/assets/physics.svg)](docs/assets/physics.svg)
-
-[Static force diagram](docs/assets/forces.svg) · [Equations and worked calculations](docs/model.md#independent-arithmetic)
+<p align="center"><a href="docs/assets/forces.svg"><img src="docs/assets/physics.svg" width="92%" alt="Consecutive level, uphill and downhill segments showing force directions, auxiliary demand and battery charge"></a></p>
 
 **One level kilometre.** At 80 km/h and 25 °C, the reference car needs about 0.102 kWh at the wheels. With a 90% efficient drivetrain, the battery supplies **0.113 kWh**. The illustration uses 32 °C and carries the remaining charge from each stage into the next.
 
@@ -134,26 +126,24 @@ The [bounded greedy search](web/src/lib/journey.ts) accepts a useful stop and re
 
 An Ioniq 5 starting at 80% would reach Bengaluru with 5.2% remaining. The Vaniyambadi detour adds 11.3 km. A full recharge there raises the estimated arrival charge to 65.2%.
 
-[![Road geometry and battery trace showing 37.8% charge before the stop and 65.2% at the destination](docs/assets/trace.svg)](docs/assets/trace.svg)
+<p align="center"><a href="docs/assets/trace.svg"><img src="docs/assets/trace.svg" width="92%" alt="Road geometry and battery trace showing 37.8% charge before the stop and 65.2% at the destination"></a></p>
 
 ## System architecture
 
 The browser sends the journey settings to a [server action](web/src/actions/route/calculateRoute.ts). It resolves the vehicle and route, samples terrain and takes a temperature reading, then runs the battery simulation. A charging decision can send the route back for recalculation. Both sample and connected modes use the same engine.
 
-[![Seven stages from journey inputs to results, with a bounded rerouting loop and supporting providers on the right](docs/assets/architecture.svg)](docs/assets/architecture.svg)
+<p align="center"><a href="docs/assets/architecture.svg"><img src="docs/assets/architecture.svg" width="94%" alt="Seven stages from journey inputs to results, with a bounded rerouting loop and supporting providers on the right"></a></p>
 
 ## Technology stack
 
-| Responsibility | Technology |
-| --- | --- |
-| Interface | Next.js App Router, React, TypeScript and Tailwind CSS |
-| Requests and validation | TanStack Query and Zod |
-| Maps and routing | Mapbox GL JS, Geocoding and Directions, with saved OSRM routes for samples |
-| Energy calculations | TypeScript physics engine and segment-by-segment battery simulation |
-| Terrain and weather | Open-Meteo elevation and OpenWeather temperature in connected mode |
-| Storage | PostgreSQL and Drizzle ORM |
-| Interactive charts | Recharts |
-| Tests and CI | Vitest and GitHub Actions |
+- **Interface** — Next.js App Router, React, TypeScript and Tailwind CSS
+- **Requests and validation** — TanStack Query and Zod
+- **Maps and routing** — Mapbox GL JS, Geocoding and Directions, with saved OSRM routes for samples
+- **Energy calculations** — TypeScript physics engine and segment-by-segment battery simulation
+- **Terrain and weather** — Open-Meteo elevation and OpenWeather temperature in connected mode
+- **Storage** — PostgreSQL and Drizzle ORM
+- **Interactive charts** — Recharts
+- **Tests and CI** — Vitest and GitHub Actions
 
 ## Run locally
 
@@ -173,31 +163,25 @@ Open [localhost:3000](http://localhost:3000) and select **Calculate route**. A c
 
 ## Testing
 
-| Check | Result |
-| --- | --- |
-| Physics and geometry | 18 unit tests passed |
-| Journey planning, regional data and provider responses | 22 integration tests passed |
-| TypeScript, ESLint and production build | Passed in [GitHub Actions](https://github.com/Rohit7606/Voltaic/actions/runs/51550309221) |
-
-[Reproduce the checks](docs/guide.md#verification) · [View the workflow](.github/workflows/checks.yml)
+The local suite passed 18 physics and geometry tests and 22 integration tests for journeys, regional data and provider responses. [GitHub Actions](https://github.com/Rohit7606/Voltaic/actions/runs/51550309221) also checked TypeScript, ESLint and the production build.
 
 ## Limitations
 
 - The model uses a steady 80 km/h, one temperature and a full recharge at each stop. Driving time excludes charging and queues.
-- Five-kilometre samples can miss short hills. Traffic, wind and battery ageing are outside the model. On-road accuracy remains unmeasured.
+- Five-kilometre samples can miss short hills. Traffic, wind and battery ageing are outside the model.
 - Sample journeys assume station access. Check current availability and connector compatibility with the operator before travelling.
+
+## Documentation
+
+- **[Development guide](docs/guide.md)** — Sample journeys, connected mode and local tests.
+- **[Energy model](docs/model.md)** — Equations, routing decisions and worked examples.
+- **[Regional data and map credits](docs/regional.md)** — Sample inputs, sources and attribution.
+- **[CI workflow](.github/workflows/checks.yml)** — Automated checks for the planner.
 
 ## Sustainability & Social Impact
 
-<table>
-<tr><td width="64"><img src="docs/assets/energy.svg" width="54" alt="Sun and electric bolt"></td><td><strong><a href="https://sdgs.un.org/goals/goal7">SDG 7 — Affordable and Clean Energy</a></strong><br>Comparing battery demand with charging locations shows where drivers may need access to electricity.</td></tr>
-<tr><td width="64"><img src="docs/assets/climate.svg" width="54" alt="Earth inside a climate action eye"></td><td><strong><a href="https://sdgs.un.org/goals/goal13">SDG 13 — Climate Action</a></strong><br>Exploring how terrain and vehicle choice affect energy use can inform EV trip planning. Emissions reductions have not been measured.</td></tr>
-</table>
+<p><a href="https://sdgs.un.org/goals/goal7"><img src="docs/assets/energy.svg" alt="Sun and lightning bolt" width="48" height="48" align="left"></a><strong><a href="https://sdgs.un.org/goals/goal7">SDG 7 — Affordable and Clean Energy</a></strong><br>
+Drivers can see where their route requires access to a charger.</p>
 
-## Documentation and contributors
-
-[Setup and testing](docs/guide.md) · [Energy and routing algorithms](docs/model.md) · [Regional data and map credits](docs/regional.md)
-
-Roads © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) via OSRM. Terrain and boundaries use Mapzen and Natural Earth.
-
-[Rohit A](https://github.com/Rohit7606) developed the [Next.js planner and TypeScript physics engine](https://github.com/Rohit7606/Voltaic/commit/40a8fa9) as an independent project. He traces the idea back to an earlier Streamlit prototype from his Edunet internship.
+<p><a href="https://sdgs.un.org/goals/goal13"><img src="docs/assets/climate.svg" alt="Globe inside an eye" width="48" height="48" align="left"></a><strong><a href="https://sdgs.un.org/goals/goal13">SDG 13 — Climate Action</a></strong><br>
+Drivers can compare estimated energy use across routes. Emissions are unmeasured.</p>
